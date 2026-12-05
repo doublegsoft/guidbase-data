@@ -682,67 +682,185 @@ ${""?left_pad(indent)}/>
   <#local varId = js.nameVariable(bpmn.id)>
 ${""?left_pad(indent)}<div class="${namespace}-bpmn-editor"<#if guidbase.has_child_widget(bpmn.page, "buttons") && guidbase.is_last_widget(bpmn)> style="margin-bottom: 35px;"</#if>>
 ${""?left_pad(indent)}  <header class="${namespace}-bpmn-header">
-${""?left_pad(indent)}    <h1 class="${namespace}-bpmn-title">◇ ${bpmn.title!"流程编辑器"}</h1>
+${""?left_pad(indent)}    <div class="${namespace}-bpmn-logo">◇</div>
+${""?left_pad(indent)}    <div class="${namespace}-bpmn-ttl">
+${""?left_pad(indent)}      <input v-model="${varId}Title" class="${namespace}-bpmn-title-input" placeholder="${bpmn.title!"未命名流程"}" spellcheck="false" @change="${varId}UpdateTitle" />
+${""?left_pad(indent)}      <span class="${namespace}-bpmn-saved">{{ ${varId}SavedText }}</span>
+${""?left_pad(indent)}    </div>
+${""?left_pad(indent)}    <div class="${namespace}-bpmn-sp"></div>
 ${""?left_pad(indent)}    <div class="${namespace}-bpmn-group">
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}LoadXml(${varId}EmptyXml)">新建</button>
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}LoadXml(${varId}DemoXml)">示例</button>
-${""?left_pad(indent)}      <label class="${namespace}-bpmn-btn">打开<input type="file" accept=".bpmn,.xml" hidden @change="${varId}OnFileChange" /></label>
+${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" title="新建空白流程" @click="${varId}LoadXml(${varId}EmptyXml)">
+${""?left_pad(indent)}        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>
+${""?left_pad(indent)}        <span>新建</span>
+${""?left_pad(indent)}      </button>
+${""?left_pad(indent)}      <label class="${namespace}-bpmn-btn" title="打开 .bpmn / .xml 文件">
+${""?left_pad(indent)}        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+${""?left_pad(indent)}        <span>打开</span>
+${""?left_pad(indent)}        <input type="file" accept=".bpmn,.xml" hidden @change="${varId}OnFileChange" />
+${""?left_pad(indent)}      </label>
+${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" title="载入示例流程" @click="${varId}LoadXml(${varId}DemoXml)">
+${""?left_pad(indent)}        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+${""?left_pad(indent)}        <span>示例</span>
+${""?left_pad(indent)}      </button>
 ${""?left_pad(indent)}    </div>
 ${""?left_pad(indent)}    <div class="${namespace}-bpmn-group">
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}Undo">撤销</button>
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}Redo">重做</button>
+${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-ib" title="撤销 (Ctrl/⌘ Z)" @click="${varId}Undo">
+${""?left_pad(indent)}        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+${""?left_pad(indent)}      </button>
+${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-ib" title="重做 (Ctrl/⌘ Shift Z)" @click="${varId}Redo">
+${""?left_pad(indent)}        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+${""?left_pad(indent)}      </button>
 ${""?left_pad(indent)}    </div>
-${""?left_pad(indent)}    <div class="${namespace}-bpmn-group">
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}ZoomOut">－</button>
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}ZoomFit">适应</button>
-${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn" @click="${varId}ZoomIn">＋</button>
+${""?left_pad(indent)}    <div class="${namespace}-bpmn-group ${namespace}-bpmn-rel">
+${""?left_pad(indent)}      <button type="button" class="${namespace}-bpmn-btn pri" @click.stop="${varId}MenuOpen = !${varId}MenuOpen">
+${""?left_pad(indent)}        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+${""?left_pad(indent)}        <span>导出</span>
+${""?left_pad(indent)}      </button>
+${""?left_pad(indent)}      <div class="${namespace}-bpmn-menu" :class="{ on: ${varId}MenuOpen }">
+${""?left_pad(indent)}        <button type="button" @click="${varId}CopyXml(); ${varId}MenuOpen = false">复制 XML</button>
+${""?left_pad(indent)}        <button type="button" @click="${varId}CopySvg(); ${varId}MenuOpen = false">复制 SVG</button>
+${""?left_pad(indent)}        <button type="button" @click="${varId}SwitchTab('xml'); ${varId}MenuOpen = false">查看 / 编辑 XML</button>
+${""?left_pad(indent)}      </div>
 ${""?left_pad(indent)}    </div>
-${""?left_pad(indent)}    <span class="${namespace}-bpmn-status" :class="{ 'is-warn': ${varId}LintList.length > 0 }">
-${""?left_pad(indent)}      {{ ${varId}LintList.length ? '⚠ ' + ${varId}LintList.length + ' 项待检查' : '✓ 流程检查通过' }}
-${""?left_pad(indent)}    </span>
 ${""?left_pad(indent)}  </header>
 ${""?left_pad(indent)}  <div class="${namespace}-bpmn-main">
-${""?left_pad(indent)}    <div :ref="(el) => ${varId}BindCanvas(el)" class="${namespace}-bpmn-canvas"></div>
+${""?left_pad(indent)}    <div class="${namespace}-bpmn-stage">
+${""?left_pad(indent)}      <div :ref="(el) => ${varId}BindCanvas(el)" class="${namespace}-bpmn-canvas"></div>
+${""?left_pad(indent)}      <div class="${namespace}-bpmn-zoom">
+${""?left_pad(indent)}        <button type="button" class="${namespace}-bpmn-ib" title="缩小" @click="${varId}ZoomOut">
+${""?left_pad(indent)}          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>
+${""?left_pad(indent)}        </button>
+${""?left_pad(indent)}        <button type="button" class="${namespace}-bpmn-ib ${namespace}-bpmn-zp" title="重置为 100%" @click="${varId}ZoomReset">{{ ${varId}ZoomPercent }}%</button>
+${""?left_pad(indent)}        <button type="button" class="${namespace}-bpmn-ib" title="放大" @click="${varId}ZoomIn">
+${""?left_pad(indent)}          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+${""?left_pad(indent)}        </button>
+${""?left_pad(indent)}        <button type="button" class="${namespace}-bpmn-ib" title="适应画布" @click="${varId}ZoomFit">
+${""?left_pad(indent)}          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+${""?left_pad(indent)}        </button>
+${""?left_pad(indent)}      </div>
+${""?left_pad(indent)}      <div class="${namespace}-bpmn-hint">拖拽左侧元素到画布 · 选中元素后用快捷图标追加或连线 · 按住空格拖动画布</div>
+${""?left_pad(indent)}    </div>
 ${""?left_pad(indent)}    <aside class="${namespace}-bpmn-aside">
 ${""?left_pad(indent)}      <div class="${namespace}-bpmn-tabs">
 ${""?left_pad(indent)}        <button type="button" :class="{ on: ${varId}ActiveTab === 'props' }" @click="${varId}SwitchTab('props')">属性</button>
-${""?left_pad(indent)}        <button type="button" :class="{ on: ${varId}ActiveTab === 'xml' }" @click="${varId}SwitchTab('xml')">XML / 导出</button>
+${""?left_pad(indent)}        <button type="button" :class="{ on: ${varId}ActiveTab === 'lint' }" @click="${varId}SwitchTab('lint')">检查<em class="${namespace}-bpmn-tab-bd" v-if="${varId}LintList.length">{{ ${varId}LintList.length }}</em></button>
+${""?left_pad(indent)}        <button type="button" :class="{ on: ${varId}ActiveTab === 'xml' }" @click="${varId}SwitchTab('xml')">XML</button>
 ${""?left_pad(indent)}      </div>
 ${""?left_pad(indent)}      <div v-show="${varId}ActiveTab === 'props'" ref="${varId}PropsRef" class="${namespace}-bpmn-pane">
 ${""?left_pad(indent)}        <template v-if="${varId}SelCount > 1">
-${""?left_pad(indent)}          <div class="${namespace}-bpmn-ro">已选择 {{ ${varId}SelCount }} 个元素</div>
-${""?left_pad(indent)}          <h3 class="${namespace}-bpmn-h3">批量设置颜色</h3>
-${""?left_pad(indent)}          <div class="${namespace}-bpmn-swatches">
-${""?left_pad(indent)}            <i v-for="(c, idx) in ${varId}Colors" :key="idx" :title="c.length ? '' : '默认'" :style="{ background: c[1] || 'var(--bpmn-panel)', borderColor: c[0] || 'var(--bpmn-line)' }" @click="${varId}SetColor(c)"></i>
-${""?left_pad(indent)}          </div>
-${""?left_pad(indent)}        </template>
-${""?left_pad(indent)}        <template v-else-if="${varId}Props.ready">
-${""?left_pad(indent)}          <label class="${namespace}-bpmn-field">类型<div class="${namespace}-bpmn-ro">{{ ${varId}Props.typeLabel }}</div></label>
-${""?left_pad(indent)}          <label class="${namespace}-bpmn-field">{{ ${varId}Props.isText ? '注释内容' : '名称' }}<input v-model="${varId}Props.name" @change="${varId}UpdateName" /></label>
-${""?left_pad(indent)}          <label class="${namespace}-bpmn-field">ID<input v-model="${varId}Props.id" @change="${varId}UpdateId" /></label>
-${""?left_pad(indent)}          <label v-if="!${varId}Props.isText" class="${namespace}-bpmn-field">说明<textarea v-model="${varId}Props.doc" @change="${varId}UpdateDoc"></textarea></label>
-${""?left_pad(indent)}          <template v-if="!${varId}Props.isRoot">
-${""?left_pad(indent)}            <h3 class="${namespace}-bpmn-h3">颜色</h3>
+${""?left_pad(indent)}          <div class="${namespace}-bpmn-eh"><span class="${namespace}-bpmn-bd c-pr">已选择 {{ ${varId}SelCount }} 个元素</span></div>
+${""?left_pad(indent)}          <section class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>对齐与分布</h4>
+${""?left_pad(indent)}            <div class="${namespace}-bpmn-ag">
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Align('left')">左对齐</button>
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Align('center')">水平居中</button>
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Align('right')">右对齐</button>
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Align('top')">顶对齐</button>
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Align('middle')">垂直居中</button>
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Align('bottom')">底对齐</button>
+${""?left_pad(indent)}            </div>
+${""?left_pad(indent)}            <div class="${namespace}-bpmn-ag ${namespace}-bpmn-ag2">
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Distribute('horizontal')">水平等距</button>
+${""?left_pad(indent)}              <button type="button" class="${namespace}-bpmn-sb" @click="${varId}Distribute('vertical')">垂直等距</button>
+${""?left_pad(indent)}            </div>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>外观</h4>
 ${""?left_pad(indent)}            <div class="${namespace}-bpmn-swatches">
 ${""?left_pad(indent)}              <i v-for="(c, idx) in ${varId}Colors" :key="idx" :title="c.length ? '' : '默认'" :style="{ background: c[1] || 'var(--bpmn-panel)', borderColor: c[0] || 'var(--bpmn-line)' }" @click="${varId}SetColor(c)"></i>
 ${""?left_pad(indent)}            </div>
+${""?left_pad(indent)}            <div class="${namespace}-bpmn-cp">
+${""?left_pad(indent)}              <label><span>填充</span><input type="color" v-model="${varId}Props.fillColor" @change="${varId}SetCustomColor('fill')" /></label>
+${""?left_pad(indent)}              <label><span>边框</span><input type="color" v-model="${varId}Props.strokeColor" @change="${varId}SetCustomColor('stroke')" /></label>
+${""?left_pad(indent)}            </div>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <button type="button" class="${namespace}-bpmn-dng" @click="${varId}RemoveSelected">删除 {{ ${varId}SelCount }} 个元素</button>
+${""?left_pad(indent)}        </template>
+${""?left_pad(indent)}        <template v-else-if="${varId}Props.ready">
+${""?left_pad(indent)}          <div class="${namespace}-bpmn-eh">
+${""?left_pad(indent)}            <span class="${namespace}-bpmn-bd" :class="'c-' + ${varId}Props.cat">{{ (${varId}Props.isRoot ? '画布 · ' : '') + ${varId}Props.typeLabel }}</span>
+${""?left_pad(indent)}            <code>{{ ${varId}Props.id }}</code>
+${""?left_pad(indent)}          </div>
+${""?left_pad(indent)}          <section class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>常规</h4>
+${""?left_pad(indent)}            <label v-if="${varId}Props.isText" class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">注释内容</span><textarea v-model="${varId}Props.text" @change="${varId}UpdateText"></textarea></label>
+${""?left_pad(indent)}            <label v-else class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">名称</span><input v-model="${varId}Props.name" placeholder="输入名称…" @change="${varId}UpdateName" /></label>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">ID</span><input v-model="${varId}Props.id" @change="${varId}UpdateId" /></label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section v-if="${varId}Props.isUserTask" class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>任务设置</h4>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">执行人</span><input v-model="${varId}Props.assignee" placeholder="用户名或表达式" @change="${varId}UpdateExt('assignee', ${varId}Props.assignee)" /></label>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">候选组</span><input v-model="${varId}Props.candidateGroups" placeholder="多个用逗号分隔" @change="${varId}UpdateExt('candidateGroups', ${varId}Props.candidateGroups)" /></label>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">到期时间</span><input v-model="${varId}Props.dueDate" placeholder="如 P2D 或 2026-12-31" @change="${varId}UpdateExt('dueDate', ${varId}Props.dueDate)" /></label>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">优先级</span>
+${""?left_pad(indent)}              <select v-model="${varId}Props.priority" @change="${varId}UpdateExt('priority', ${varId}Props.priority)">
+${""?left_pad(indent)}                <option value="">未设置</option>
+${""?left_pad(indent)}                <option value="low">低</option>
+${""?left_pad(indent)}                <option value="normal">普通</option>
+${""?left_pad(indent)}                <option value="high">高</option>
+${""?left_pad(indent)}                <option value="urgent">紧急</option>
+${""?left_pad(indent)}              </select>
+${""?left_pad(indent)}            </label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section v-else-if="${varId}Props.isServiceOrSendTask" class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>服务设置</h4>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">调用地址</span><input v-model="${varId}Props.endpoint" placeholder="https://…" @change="${varId}UpdateExt('endpoint', ${varId}Props.endpoint)" /></label>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">失败重试次数</span><input v-model="${varId}Props.retries" placeholder="3" @change="${varId}UpdateExt('retries', ${varId}Props.retries)" /></label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section v-else-if="${varId}Props.isGatewayWithDefault" class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>分支</h4>
+${""?left_pad(indent)}            <p v-if="!${varId}Props.outgoingFlows.length" class="${namespace}-bpmn-tip">先从该网关引出连线，才能设置默认流</p>
+${""?left_pad(indent)}            <label v-else class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">默认流</span>
+${""?left_pad(indent)}              <select v-model="${varId}Props.defaultFlow" @change="${varId}UpdateDefaultFlow">
+${""?left_pad(indent)}                <option value="">无</option>
+${""?left_pad(indent)}                <option v-for="f in ${varId}Props.outgoingFlows" :key="f.id" :value="f.id">{{ f.name || f.id }}</option>
+${""?left_pad(indent)}              </select>
+${""?left_pad(indent)}            </label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section v-else-if="${varId}Props.isSequenceFlow" class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>流转条件</h4>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><span class="${namespace}-bpmn-fl">条件表达式</span><input v-model="${varId}Props.conditionExpression" placeholder="${r"${amount > 5000}"}" @change="${varId}UpdateCondition" /></label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section v-else-if="${varId}Props.isProcess" class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>流程设置</h4>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-tg"><span>可执行流程</span><input type="checkbox" v-model="${varId}Props.isExecutable" @change="${varId}UpdateExecutable" /><i></i></label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <section v-if="!${varId}Props.isText" class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}            <h4>说明</h4>
+${""?left_pad(indent)}            <label class="${namespace}-bpmn-field"><textarea v-model="${varId}Props.doc" placeholder="补充这个节点的业务说明…" @change="${varId}UpdateDoc"></textarea></label>
+${""?left_pad(indent)}          </section>
+${""?left_pad(indent)}          <template v-if="!${varId}Props.isRoot">
+${""?left_pad(indent)}            <section class="${namespace}-bpmn-sec">
+${""?left_pad(indent)}              <h4>外观</h4>
+${""?left_pad(indent)}              <div class="${namespace}-bpmn-swatches">
+${""?left_pad(indent)}                <i v-for="(c, idx) in ${varId}Colors" :key="idx" :title="c.length ? '' : '默认'" :style="{ background: c[1] || 'var(--bpmn-panel)', borderColor: c[0] || 'var(--bpmn-line)' }" @click="${varId}SetColor(c)"></i>
+${""?left_pad(indent)}              </div>
+${""?left_pad(indent)}              <div class="${namespace}-bpmn-cp">
+${""?left_pad(indent)}                <label><span>填充</span><input type="color" v-model="${varId}Props.fillColor" @change="${varId}SetCustomColor('fill')" /></label>
+${""?left_pad(indent)}                <label><span>边框</span><input type="color" v-model="${varId}Props.strokeColor" @change="${varId}SetCustomColor('stroke')" /></label>
+${""?left_pad(indent)}              </div>
+${""?left_pad(indent)}            </section>
+${""?left_pad(indent)}            <button type="button" class="${namespace}-bpmn-dng" @click="${varId}RemoveSelected">删除此元素</button>
 ${""?left_pad(indent)}          </template>
 ${""?left_pad(indent)}        </template>
-${""?left_pad(indent)}        <div v-else class="${namespace}-bpmn-ro ${namespace}-bpmn-mute">暂无可编辑内容</div>
-${""?left_pad(indent)}        <h3 class="${namespace}-bpmn-h3">流程检查</h3>
-${""?left_pad(indent)}        <div v-if="!${varId}LintList.length" class="${namespace}-bpmn-ok">没有发现问题</div>
+${""?left_pad(indent)}        <div v-else class="${namespace}-bpmn-empty">暂无可编辑内容</div>
+${""?left_pad(indent)}      </div>
+${""?left_pad(indent)}      <div v-show="${varId}ActiveTab === 'lint'" class="${namespace}-bpmn-pane">
+${""?left_pad(indent)}        <div v-if="!${varId}LintList.length" class="${namespace}-bpmn-ok">✓ 流程结构完整，没有发现问题</div>
 ${""?left_pad(indent)}        <div v-else>
-${""?left_pad(indent)}          <button v-for="(item, idx) in ${varId}LintList" :key="idx" type="button" class="${namespace}-bpmn-issue" @click="${varId}FocusElement(item.id)">• {{ item.msg }}</button>
+${""?left_pad(indent)}          <button v-for="(item, idx) in ${varId}LintList" :key="idx" type="button" class="${namespace}-bpmn-issue" @click="${varId}FocusElement(item.id)">
+${""?left_pad(indent)}            <i class="${namespace}-bpmn-dot" :class="{ e: item.severity === 'e' }"></i>
+${""?left_pad(indent)}            <span>{{ item.msg }}</span>
+${""?left_pad(indent)}          </button>
 ${""?left_pad(indent)}        </div>
 ${""?left_pad(indent)}      </div>
-${""?left_pad(indent)}      <div v-show="${varId}ActiveTab === 'xml'" class="${namespace}-bpmn-pane">
+${""?left_pad(indent)}      <div v-show="${varId}ActiveTab === 'xml'" class="${namespace}-bpmn-pane ${namespace}-bpmn-xmlp">
 ${""?left_pad(indent)}        <textarea v-model="${varId}Xml" class="${namespace}-bpmn-xml" spellcheck="false"></textarea>
 ${""?left_pad(indent)}        <div class="${namespace}-bpmn-xml-actions">
-${""?left_pad(indent)}          <button type="button" class="${namespace}-bpmn-btn pri" @click="${varId}ApplyXml">应用修改</button>
-${""?left_pad(indent)}          <button type="button" class="${namespace}-bpmn-btn" @click="${varId}CopyXml">复制 XML</button>
-${""?left_pad(indent)}          <button type="button" class="${namespace}-bpmn-btn" @click="${varId}ExportSvg">导出 SVG</button>
+${""?left_pad(indent)}          <button type="button" class="${namespace}-bpmn-sbtn pri" @click="${varId}ApplyXml">应用修改</button>
+${""?left_pad(indent)}          <button type="button" class="${namespace}-bpmn-sbtn" @click="${varId}CopyXml">复制</button>
 ${""?left_pad(indent)}        </div>
-${""?left_pad(indent)}        <p class="${namespace}-bpmn-tip">编辑后点击「应用修改」重新渲染；内容会自动保存在本浏览器。</p>
+${""?left_pad(indent)}        <p class="${namespace}-bpmn-tip">修改后点「应用修改」重新渲染。内容自动保存在本浏览器。</p>
 ${""?left_pad(indent)}      </div>
 ${""?left_pad(indent)}    </aside>
 ${""?left_pad(indent)}  </div>

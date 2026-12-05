@@ -35,9 +35,6 @@
       <!-- Content -->
       <div class="${namespace}-content">
         <div class="${namespace}-breadcrumb">
-          <a @click="switchModule(modules[0].key)">首页</a><span>/</span>
-          <a @click="switchModule(activeModule)">{{ currentModuleLabel }}</a><span>/</span>
-
           <!-- C 页面：如果有下级页面 D，则 C 变成可点击返回；否则是当前末级 -->
           <a v-if="extraCrumbs.length > 0" @click="backToRootPage(activePath)">{{ breadPage }}</a>
           <span v-else>{{ breadPage }}</span>
@@ -101,8 +98,7 @@ const breadPage    = ref(MENUS[modules[0].key].sections[0].items[0].label)
 const clock        = ref('')
 const username     = ref(localStorage.getItem('username') || '张伟')
 
-const currentSections    = computed(() => MENUS[activeModule.value].sections)
-const currentModuleLabel = computed(() => MENUS[activeModule.value].label)
+const currentSections = computed(() => MENUS[activeModule.value].sections)
 
 const {
   extraCrumbs,

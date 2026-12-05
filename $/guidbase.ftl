@@ -61,7 +61,7 @@
       </#if>
     </#list>
   </#list>
-  <#stop "在这个ID（" + widget.id + "）下没有找到任何的Data定义，请检查Guidbase模型定义">
+  <#stop "在这个ID（${(widget.id)!'空/未定义'}）下没有找到任何的Data定义，请检查Guidbase模型定义">
 </#function>
 
 <#--
@@ -125,6 +125,9 @@
 <#function name_button_method button>
   <#local ret = "handle">
   <#local action = valuebase.action(button.value("action"))>
+  <#if action.resource?? && (action.method!"") == "save">
+    <#return "handle" + js.nameType(action.resource) + js.nameType(action.method)>
+  </#if>
   <#return "handle" + js.nameType(button.id)>
 </#function>
 
@@ -199,7 +202,7 @@
   <#elseif action.type?? && action.type.name() == "SHEET">
     <#return "warning">    
   <#elseif action.type?? && action.type.name() == "GOTO">
-    <#return "primary">  
+    <#return "success">  
   </#if>
   <#return "default">  
 </#function>

@@ -1855,14 +1855,14 @@ ${""?left_pad(indent)}}
          child.type != "buttons" && child.type != "entry_form" && 
          child.value("viewport") == "" >
 <@print_container_layout widget=child indent=indent />       
-    <#elseif child.value("viewport") == "">
+    <#elseif child.value("viewport") == ""><#-- FIXME: 好像没有什么意义 -->
 <@print_widget_layout widget=child indent=indent />        
     </#if>
     <#if child?index != page.children?size - 1>
 <@print_divider_layout indent=indent />    
     </#if>
   </#list>
-  <#-- 集中处理action定义 -->
+  <#-- 集中处理action定义，需要额外补充元素引用 -->
   <#list page.widgets as widget>
     <#if widget.value("action") == ""><#continue></#if>
     <#local action = valuebase.action(widget.value("action"))>
