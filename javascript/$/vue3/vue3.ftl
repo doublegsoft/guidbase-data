@@ -349,10 +349,14 @@ ${""?left_pad(indent)}  },
       <#assign dataExpr = guidbase.get_data_from_widget(column)>
 ${""?left_pad(indent)}  align: 'left',
 ${""?left_pad(indent)}  render: v => {
-${""?left_pad(indent)}    if (!v && v !== 0) return '';
+${""?left_pad(indent)}    if (!v) return '';
       <#if dataExpr?starts_with("enum[") && dataExpr?contains(":")>
 ${""?left_pad(indent)}    v = sdk.get${js.nameType(column.id)}OptionLabel(v);      
 ${""?left_pad(indent)}    return `<span class="${namespace}-tag ${namespace}-tag--primary" style="margin:1px 4px 1px 0;">${r"${v}"}</span>`;
+      <#elseif dataExpr?contains(".")>
+        <#assign strs = dataExpr?split(".")>
+${""?left_pad(indent)}    v = sdk.get${js.nameType(strs[0])}${js.nameType(strs[1])}OptionLabel(v);      
+${""?left_pad(indent)}    return `<span class="${namespace}-tag ${namespace}-tag--primary" style="margin:1px 4px 1px 0;">${r"${v}"}</span>`;        
       <#else>
 ${""?left_pad(indent)}    return `<span class="${namespace}-tag ${namespace}-tag--primary" style="margin:1px 4px 1px 0;">${r"${v}"}</span>`;
       </#if>
@@ -1520,13 +1524,14 @@ ${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar(
 
 <#macro print_chart_methods chart indent=0>
   <#local url = valuebase.url(chart.value("data", chart.id))>
+
 /**
  * 加载数据的界面函数
  */
 const load${js.nameType(chart.id)}Rows = async (params, pageNumber, pageSize) => {
   try {
-    const res = await sdk.fetch${js.nameType(inflector.pluralize(url.resource))}AsChartData(params, (pageNumber - 1) * pageSize, pageSize)
-    ${js.nameVariable(chart.id)}Data.value = res.data
+    const data = await sdk.fetch${js.nameType(inflector.pluralize(url.resource))}AsChartData(params, (pageNumber - 1) * pageSize, pageSize)
+    ${js.nameVariable(chart.id)}Data.value = data
   } catch (error) {
     fb.error('发生错误', error)
   } 

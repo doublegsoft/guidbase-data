@@ -82,11 +82,20 @@ onMounted(async () => {
   <#list p.widgets as widget>
     <#if widget.type != "select" && widget.type != "multiselect" && widget.type != "cascade"><#continue></#if>
     <#if widget.value("data") == ""><#continue></#if><#-- 没有定义数据源 -->
-    <#if widget.value("data")?contains(":")>
-      <#assign opts = typebase.enumtype(widget.value("data"))>
+    <#assign dataExpr = widget.value("data")>
+    <#if dataExpr?contains(".") && model??>
+      <#assign strs = dataExpr?split(".")>
+      <#if model.findAttributeByNames(strs[0], strs[1])??>
+        <#assign attr = model.findAttributeByNames(strs[0], strs[1])>
+        <#assign dataExpr = attr.constraint.domainType.name>
+      </#if>
+    </#if>
+    <#if dataExpr?contains(".")><#continue></#if>
+    <#if dataExpr?starts_with("enum[")>
+      <#assign opts = typebase.enumtype(dataExpr)>
       <#assign optionable_widgets += {widget.id:{"value":opts,"isRef":false}}>
     <#else>
-      <#assign ref = typebase.enumref(widget.value("data"))>
+      <#assign ref = typebase.enumref(dataExpr)>
       <#assign optionable_widgets += {widget.id:{"value":ref,"isRef":true}}>
     </#if>
   </#list>
