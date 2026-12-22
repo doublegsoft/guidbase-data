@@ -10,7 +10,7 @@
         <table class="${namespace}-table">
           <thead>
             <tr>
-              <th class="${namespace}-tc ${namespace}-checkbox-col">
+              <th v-if="checkable" class="${namespace}-tc ${namespace}-checkbox-col">
                 <input
                   type="checkbox"
                   class="${namespace}-checkbox"
@@ -29,7 +29,7 @@
           </thead>
           <tbody>
             <tr v-if="pageData.length === 0">
-              <td :colspan="columns.length + 1" class="${namespace}-tc" style="padding:40px;color:var(--tl)">
+              <td :colspan="columns.length + (checkable ? 1 : 0)" class="${namespace}-tc" style="padding:40px;color:var(--tl)">
                 {{ loading ? '加载中...' : '暂无数据' }}
               </td>
             </tr>
@@ -37,7 +37,7 @@
               :data-id="getRowKey(row, rowIndex)"
               :class="rowClasses(row, rowIndex)"
               @click="onRowClick($event, row, rowIndex)">
-              <td class="${namespace}-tc ${namespace}-checkbox-col" @click.stop>
+              <td v-if="checkable" class="${namespace}-tc ${namespace}-checkbox-col" @click.stop>
                 <input
                   type="checkbox"
                   class="${namespace}-checkbox"
@@ -56,6 +56,7 @@
         </table>
       </div>
       <${namespace}-pagination
+        v-if="showPagination"
         :total="paginationTotal"
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
@@ -76,6 +77,8 @@ import ${js.nameType(namespace)}Pagination from './${namespace}-pagination.vue'
 const props = defineProps({
   data:         { type: Array,    default: () => [] },
   columns:      { type: Array,    required: true },
+  checkable:    { type: Boolean,  default: false },
+  limit:        { type: Number,   default: undefined },
   currentPage:  { type: Number,   default: 1 },
   pageSize:     { type: Number,   default: 20 },
   idKey:        { type: String,   default: 'id' },
@@ -91,7 +94,9 @@ const props = defineProps({
 const emit = defineEmits(['update:currentPage', 'update:pageSize', 'selection-change', 'row-click', 'row-action'])
 
 const currentPage = ref(props.currentPage)
-const pageSize = ref(props.pageSize)
+const pageSize = ref(
+  typeof props.limit === 'number' && props.limit > 0 ? props.limit : props.pageSize
+)
 const sortKey = ref(null)
 const sortAsc = ref(true)
 const selectedIds = ref(new Set())
@@ -99,8 +104,21 @@ const drawerOpen = ref(false)
 const drawerRow = ref(null)
 const scrollContainer = ref(null)
 
+// ── 分页显示控制：limit < 0 时不显示分页且不分页 ──
+const showPagination = computed(() => !(typeof props.limit === 'number' && props.limit < 0))
+
 watch(() => props.currentPage, (v) => { currentPage.value = v })
 watch(() => props.pageSize,    (v) => { pageSize.value = v })
+watch(() => props.limit, (v) => {
+  if (typeof v === 'number' && v > 0) {
+    pageSize.value = v
+  }
+  if (isServerMode.value) {
+    currentPage.value = 1
+    emit('update:currentPage', 1)
+    loadData()
+  }
+})
 
 // ── 核心修复：安全主键解析函数（防止取到 undefined 导致所有行公用同一个 key 造成全选 Bug） ──
 function getRowKey(row, index) {
@@ -146,6 +164,7 @@ const displayData = computed(() => {
 
 const pageData = computed(() => {
   if (isServerMode.value) return serverData.value
+  if (!showPagination.value) return displayData.value
   const start = (currentPage.value - 1) * pageSize.value
   return displayData.value.slice(start, start + pageSize.value)
 })
@@ -154,7 +173,9 @@ const paginationTotal = computed(() => isServerMode.value ? internalTotal.value 
 
 // ── 核心修复：全选判断逻辑（采用安全 key，不为空且每一项都选上方算全选） ──
 const isAllChecked = computed(() =>
-  pageData.value.length > 0 && pageData.value.every((r, idx) => selectedIds.value.has(getRowKey(r, idx)))
+  props.checkable &&
+  pageData.value.length > 0 &&
+  pageData.value.every((r, idx) => selectedIds.value.has(getRowKey(r, idx)))
 )
 
 // ── 远端数据加载 ──
@@ -164,7 +185,8 @@ async function loadData() {
   loading.value = true
   try {
     const params = { ...props.fetchParams }
-    const res = await props.fetchData(params, currentPage.value, pageSize.value)
+    const effectiveLimit = showPagination.value ? pageSize.value : props.limit
+    const res = await props.fetchData(params, currentPage.value, effectiveLimit)
     if (id !== reqId) return
     if (res) {
       internalData.value = res.data ?? []
@@ -205,7 +227,7 @@ onMounted(() => {
 function rowClasses(row, index) {
   const parts = []
   const key = getRowKey(row, index)
-  if (selectedIds.value.has(key)) parts.push('${namespace}-selected')
+  if (props.checkable && selectedIds.value.has(key)) parts.push('${namespace}-selected')
   if (props.rowClassName) parts.push(props.rowClassName(row))
   return parts
 }

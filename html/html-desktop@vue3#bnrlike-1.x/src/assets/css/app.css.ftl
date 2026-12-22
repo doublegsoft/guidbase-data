@@ -1,29 +1,3 @@
-/**
- * BNR Design System
- * 基于 ccb-premise.html 提取，前缀统一为 ${namespace}-
- * ─────────────────────────────────────────────
- * 目录
- *  1. Reset & Base
- *  2. Design Tokens (CSS Variables)
- *  3. Layout — Shell / Main / Sidebar / Content
- *  4. Topbar
- *  5. Breadcrumb
- *  6. Object Header
- *  7. Tabs
- *  8. Panel
- *  9. Field View  (只读字段网格)
- * 10. Form Grid   (编辑表单)
- * 11. Buttons
- * 12. Badge / Tag
- * 13. Table
- * 14. Alert Bar
- * 15. Status Bar
- * 16. Timeline
- * 17. Map Placeholder
- * 18. Tooltip Mark
- * ─────────────────────────────────────────────
- */
-
 /* ══════════════════════════════════════════════
    1. Reset & Base
    ══════════════════════════════════════════════ */

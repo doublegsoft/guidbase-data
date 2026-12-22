@@ -289,6 +289,13 @@ ${""?left_pad(indent)}const ${js.nameVariable(form.id)}Rows = ref([])
 </#macro>
 
 <#macro print_excel_form_methods form indent=0>
+  <#local dataExpr = form.value("data")>
+  <#if dataExpr == "">
+    <#local objName = form.id>
+  <#else>
+    <#local url = valuebase.url(dataExpr)>
+    <#local objName = url.resource>
+  </#if>
 
 /**
  * 加载数据的界面函数
@@ -296,7 +303,7 @@ ${""?left_pad(indent)}const ${js.nameVariable(form.id)}Rows = ref([])
 const load${js.nameType(form.id)}Rows = async () => {
   isLoading.value = true
   try {
-    const res = await sdk.fetch${js.nameType(inflector.pluralize(form.value("data", form.id)))}({}, 0, -1)
+    const res = await sdk.fetch${js.nameType(inflector.pluralize(objName))}({}, 0, -1)
     return res
   } catch (error) {
     fb.error('发生错误', error)
@@ -414,7 +421,7 @@ ${""?left_pad(indent)}  :columns="${js.nameVariable(table.id)}Cols"
 ${""?left_pad(indent)}  :fetch-data="load${js.nameType(table.id)}Rows"
   <#if table.value("data") != "">
     <#local url = valuebase.url(table.value("data"))>
-    <#if url.params?size != 0 && url.params[0].type.name() == "OBJECT">
+    <#if url.params?size != 0 && url.params[0].type?? && url.params[0].type.name() == "OBJECT">
 ${""?left_pad(indent)}  :fetch-params="${js.nameVariable(url.params[0].name)}Crit"
     </#if>
   </#if>
@@ -798,9 +805,9 @@ ${""?left_pad(indent)}}
 </#macro>
 
 <!----------------------------------------------------------------------------->
-<!--                               BPMN DIAGRAM                              -->
+<!--                                   BPMN                                  -->
 <!----------------------------------------------------------------------------->
-<#macro print_bpmn_diagram_variables bpmn indent=0>
+<#macro print_bpmn_variables bpmn indent=0>
 ${""?left_pad(indent)}const ${js.nameVariable(bpmn.id)}Xml = ref(`<?xml version="1.0" encoding="UTF-8"?>
 ${""?left_pad(indent)}<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 ${""?left_pad(indent)}  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -847,7 +854,7 @@ ${""?left_pad(indent)}  </bpmndi:BPMNDiagram>
 ${""?left_pad(indent)}</bpmn:definitions>`);
 </#macro>
 
-<#macro print_bpmn_diagram_methods bpmn indent=0>
+<#macro print_bpmn_methods bpmn indent=0>
 </#macro>
 
 <!----------------------------------------------------------------------------->
@@ -1672,17 +1679,18 @@ import 'leaflet/dist/leaflet.css';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-    <#elseif widget.type == "bpmn_diagram">
-import ${js.nameType(namespace)}Bpmndiagram from '@/components/${namespace}-bpmndiagram.vue' 
-    <#elseif widget.type == "bpmn_editor">
+    <#elseif widget.type == "bpmn">
+import ${js.nameType(namespace)}bpmn from '@/components/${namespace}-bpmn.vue' 
+    <#--  <#elseif widget.type == "bpmn">
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 import BpmnViewer from 'bpmn-js/lib/NavigatedViewer';
 import 'bpmn-js/dist/assets/diagram-js.css'
 import 'bpmn-js/dist/assets/bpmn-js.css'
-import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css'
-    <#elseif widget.type == "rich_editor">
-import Quill from 'quill'
-import 'quill/dist/quill.snow.css'
+import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css'  -->
+    <#elseif widget.type == "richtext">
+import ${js.nameType(namespace)}bpmn from '@/components/${namespace}-richtext.vue' 
+<#--  import Quill from 'quill'
+import 'quill/dist/quill.snow.css'  -->
     <#elseif widget.type == "kpi_chart">
 import ${js.nameType(namespace)}Sparkline from '@/components/${namespace}-sparkline.vue' 
     <#elseif widget.type == "chart">
@@ -1766,8 +1774,8 @@ import ${js.nameType(namespace + "_" + action.resource)} from '@/pages/${js.name
 <@print_list_view_variables list=widget indent=indent />
     <#elseif widget.type == "map_view">
 <@print_map_view_variables map=widget indent=indent />
-    <#elseif widget.type == "bpmn_diagram">
-<@print_bpmn_diagram_variables bpmn=widget indent=indent />
+    <#elseif widget.type == "bpmn">
+<@print_bpmn_variables bpmn=widget indent=indent />
     <#elseif widget.type == "bpmn_editor">
 <@print_bpmn_editor_variables bpmn=widget indent=indent />
     <#elseif widget.type == "rich_editor">
@@ -1825,8 +1833,8 @@ ${""?left_pad(indent)}const ${js.nameVariable(action.resource)}Open = ref(false)
 <@print_map_view_methods map=widget indent=indent />
     <#elseif widget.type == "hero_card">
 <@print_hero_card_methods hero=widget indent=indent />
-    <#elseif widget.type == "bpmn_diagram">
-<@print_bpmn_diagram_methods bpmn=widget indent=indent />
+    <#elseif widget.type == "bpmn">
+<@print_bpmn_methods bpmn=widget indent=indent />
     <#elseif widget.type == "bpmn_editor">
 <@print_bpmn_editor_methods bpmn=widget indent=indent />
     <#elseif widget.type == "rich_editor">

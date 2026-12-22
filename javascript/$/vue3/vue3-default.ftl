@@ -21,7 +21,13 @@ ${""?left_pad(indent)}<div class="${namespace}-row ${namespace}-row--gap-sm">
   <#list row.children as child>
     <#local span = child.value("span","1")?number>
 ${""?left_pad(indent)}  <div class="${namespace}-col-${cols * span}">
+    <#if child.type == "column">
+      <#list child.children as grandchild>
+<@print_widget_layout widget=grandchild indent=indent+4 />
+      </#list>
+    <#else>
 <@print_widget_layout widget=child indent=indent+4 />
+    </#if>
 ${""?left_pad(indent)}  </div>
   </#list>
 ${""?left_pad(indent)}</div>
@@ -959,8 +965,8 @@ ${""?left_pad(indent)}    <div class="${namespace}-obj-meta">
 ${""?left_pad(indent)}      <span>{{ ${js.nameVariable(hero.id)}Data.${js.nameVariable(guidbase.get_child_from_tile(hero, "tertiary").id)} }}</span>
 ${""?left_pad(indent)}    </div>
   </#if>
-  <#if guidbase.has_child_widget(hero, "tags") || guidbase.has_child_widget(hero, "tag")>
-    <#local tagsWidget = guidbase.has_child_widget(hero, "tags")?then(guidbase.get_child_from_tile(hero, "tags"), guidbase.get_child_from_tile(hero, "tag"))>
+  <#if guidbase.has_child_widget(hero, "tags") && guidbase.get_child_from_tile(hero, "tags")??>
+    <#local tagsWidget = guidbase.get_child_from_tile(hero, "tags")>
     <#local tagsField = js.nameVariable(hero.id) + "Data." + js.nameVariable(tagsWidget.id)>
     <#local tagTheme = tagsWidget.value("theme", tagsWidget.value("tagType", "primary"))>
 ${""?left_pad(indent)}    <div class="${namespace}-obj-tags" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">

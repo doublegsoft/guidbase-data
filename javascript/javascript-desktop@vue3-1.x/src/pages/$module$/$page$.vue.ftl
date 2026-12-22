@@ -91,7 +91,7 @@ onMounted(async () => {
       </#if>
     </#if>
     <#if dataExpr?contains(".")><#continue></#if>
-    <#if dataExpr?starts_with("enum[")>
+    <#if dataExpr?starts_with("enum[") && dataExpr?contains(":")>
       <#assign opts = typebase.enumtype(dataExpr)>
       <#assign optionable_widgets += {widget.id:{"value":opts,"isRef":false}}>
     <#else>
