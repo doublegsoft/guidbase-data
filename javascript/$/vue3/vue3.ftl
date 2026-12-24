@@ -98,7 +98,7 @@ const save${js.nameType(form.id)}Data = async () => {
   }
 }
 
-// 防止保存【${form.title!""}】编辑表单手抖的变量和函数
+// 防止保存【${form.title!""}】编辑表单手抖的变量和函数（如果存在页面级的保存，这个变量无效）
 const { loading: is${js.nameType(form.id)}Submitting, run: handle${js.nameType(form.id)}Save } = useAsyncLock(save${js.nameType(form.id)}Data)
 </#macro>
 
@@ -176,7 +176,7 @@ const save${js.nameType(form.id)}Data = async () => {
   }
 }
 
-// 防止保存【${form.title!""}】编辑表单手抖的变量和函数
+// 防止保存【${form.title!""}】编辑表单手抖的变量和函数（如果存在页面级的保存，这个变量无效）
 const { loading: is${js.nameType(form.id)}Submitting, run: handle${js.nameType(form.id)}Save } = useAsyncLock(save${js.nameType(form.id)}Data)
 </#macro>
 
@@ -256,6 +256,7 @@ ${""?left_pad(indent)}const ${js.nameVariable(input.id)}Options = ref([])
     </#if>
   </#list>
 // ${form.title!form.id}所需变量
+${""?left_pad(indent)}const ${js.nameVariable(form.id)}Ref = ref(null)
 ${""?left_pad(indent)}const ${js.nameVariable(form.id)}Cols = ref([{
   <#list form.children as column>
     <#if column?index != 0>
@@ -267,6 +268,9 @@ ${""?left_pad(indent)}  key:'${js.nameVariable(column.id)}',
 ${""?left_pad(indent)}  label:'${column.title}',
 ${""?left_pad(indent)}  type:'${column.type}',      
 ${""?left_pad(indent)}  width:${column.value("width","120")},
+    <#if column.value("readonly") == "true">
+${""?left_pad(indent)}  readonly: true,
+    </#if>
     <#if column.type == "select" || column.type == "multiselect">
 ${""?left_pad(indent)}  options: ${js.nameVariable(column.id)}Options,
     <#elseif column.type == "cascade">
@@ -298,7 +302,15 @@ ${""?left_pad(indent)}const ${js.nameVariable(form.id)}Rows = ref([])
   </#if>
 
 /**
- * 加载数据的界面函数
+ * 保存【${form.title!""}】数据的界面函数
+ */
+const save${js.nameType(form.id)}Data = async () => {
+  const rows = ${js.nameVariable(form.id)}Ref.value.collectData()
+  console.log(rows)
+}
+
+/**
+ * 加载【${form.title!""}】数据的界面函数
  */
 const load${js.nameType(form.id)}Rows = async () => {
   isLoading.value = true
@@ -311,10 +323,14 @@ const load${js.nameType(form.id)}Rows = async () => {
     isLoading.value = false
   }
 }
+
+// 防止保存【${form.title!""}】编辑表单手抖的变量和函数（如果存在页面级的保存，这个变量无效）
+const { loading: is${js.nameType(form.id)}Submitting, run: handle${js.nameType(form.id)}Save } = useAsyncLock(save${js.nameType(form.id)}Data)
 </#macro>
 
 <#macro print_excel_form_layout form indent=0>
 ${""?left_pad(indent)}<${namespace}-excelform style="flex:1;"
+${""?left_pad(indent)}  ref="${js.nameVariable(form.id)}Ref"
 ${""?left_pad(indent)}  :columns="${js.nameVariable(form.id)}Cols"
 ${""?left_pad(indent)}  :fetch-data="load${js.nameType(form.id)}Rows"
 ${""?left_pad(indent)}  @cell-change="handle${js.nameType(form.id)}CellChange" />
@@ -1614,7 +1630,7 @@ const ${guidbase.name_button_method(button)} = async () => {
   await nextTick()  
   await ${js.nameVariable(widget.id)}Ref.value?.refresh()
     <#elseif method == "save"><#-- 保存 -->
-  // TODO: save${js.nameType(widget.id)}Data();
+    <#--  忽略保存  -->
     <#elseif method == "add"><#-- 新增 -->
   ${js.nameVariable(widget.id)}Open.value = true  
     <#elseif method == "edit"><#-- 新增 -->

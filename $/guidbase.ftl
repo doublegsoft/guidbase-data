@@ -126,6 +126,9 @@
   <#local ret = "handle">
   <#local action = valuebase.action(button.value("action"))>
   <#if action.resource?? && (action.method!"") == "save">
+    <#if action.resource == "self">
+      <#return "handle" + js.nameType(button.page.id) + js.nameType(action.method)>
+    </#if>
     <#return "handle" + js.nameType(action.resource) + js.nameType(action.method)>
   </#if>
   <#return "handle" + js.nameType(button.id)>

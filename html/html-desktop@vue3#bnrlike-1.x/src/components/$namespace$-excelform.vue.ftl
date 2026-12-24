@@ -41,7 +41,7 @@
                 <input
                   type="checkbox"
                   :checked="!!row[col.key]"
-                  :disabled="col.disabled"
+                  :disabled="isColReadonly(col)"
                   @change="toggleCb($event, ri, ci)"
                 />
               </div>
@@ -295,13 +295,17 @@ watch(function() { return props.fetchData }, function() { if (isServerMode.value
 onMounted(function() { if (isServerMode.value) loadData() })
 
 function refresh() { loadData() }
-defineExpose({ refresh: refresh, loading: loading })
+defineExpose({ refresh: refresh, loading: loading, collectData: collectData })
 
 // ═══════════════════ 基础辅助函数 ═══════════════════
 function ck(r, c) { return r + ',' + c }
 function gs(r, c) { return styles.value[ck(r, c)] || {} }
 function w(ci) { return colW.value[ci] || props.columns[ci]?.width || 90 }
 function editing(ri, ci) { return editR.value === ri && editC.value === ci }
+
+function isColReadonly(col) {
+  return !col || !!(col.readonly || col.readOnly || col.disabled || col.editable === false)
+}
 
 function hasValue(val) {
   return val !== undefined && val !== null && val !== 'undefined' && val !== 'null' && val !== ''
@@ -541,6 +545,7 @@ function tdClass(ri, ci) {
     inr: !(ri === selR.value && ci === selC.value) &&
       ri >= range.value.r1 && ri <= range.value.r2 &&
       ci >= range.value.c1 && ci <= range.value.c2,
+    ro: isColReadonly(props.columns[ci]),
   }
 }
 
@@ -558,7 +563,7 @@ function clickCell(e, r, c) {
 function startEdit(r, c) {
   finishEdit()
   const col = props.columns[c]
-  if (!col || col.disabled || col.editable === false || col.type === 'check' || col.type === 'checkbox') return
+  if (isColReadonly(col) || col.type === 'check' || col.type === 'checkbox') return
   editR.value = r
   editC.value = c
 
@@ -661,6 +666,7 @@ function onCascaderCommit(r, c, col, path, labels) {
 }
 
 function toggleCb(e, r, c) {
+  if (isColReadonly(props.columns[c])) return
   localData.value[r] = { ...localData.value[r], [props.columns[c].key]: e.target.checked }
   selR.value = r
   selC.value = c
@@ -697,7 +703,7 @@ function sortCol(ci) {
   localData.value.sort(function(a, b) {
     const av = a[k], bv = b[k]
     if (typeof av === 'boolean') return (av === bv ? 0 : av ? -1 : 1) * sortDir.value
-    if (typeof av === 'number' && typeof vb === 'number') return (av - bv) * sortDir.value
+    if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * sortDir.value
     if (Array.isArray(av) || Array.isArray(bv)) {
       const sa = Array.isArray(av) ? av.join(',') : String(av ?? '')
       const sb = Array.isArray(bv) ? bv.join(',') : String(bv ?? '')
@@ -750,12 +756,12 @@ function ctxAct(act) {
     else delSel()
   }
   else if (act === 'copy') {
-    if (selR.value >= 0) clip.value = JSON.parse(JSON.stringify(localData.value[selR.value]))
+    if (selR.value >= 0) clip.value = cloneRowValue(localData.value[selR.value])
   }
   else if (act === 'paste' && clip.value) {
     localData.value.splice(
       ctxR.value >= 0 ? ctxR.value + 1 : selR.value + 1, 0,
-      JSON.parse(JSON.stringify(clip.value))
+      cloneRowValue(clip.value)
     )
     sync()
   }
@@ -793,8 +799,9 @@ function clearSel() {
   const c2 = range.value.c2
   for (let r = r1; r <= r2; r++) {
     for (let c = c1; c <= c2; c++) {
-      if (props.columns[c].type !== 'check' && props.columns[c].type !== 'checkbox') {
-        localData.value[r] = { ...localData.value[r], [props.columns[c].key]: '' }
+      const col = props.columns[c]
+      if (col && col.type !== 'check' && col.type !== 'checkbox' && !isColReadonly(col)) {
+        localData.value[r] = { ...localData.value[r], [col.key]: '' }
       }
     }
   }
@@ -803,6 +810,75 @@ function clearSel() {
 
 function sync() {
   emit('update:data', [...localData.value])
+}
+
+// ═══════════════════ 数据收集 (保留未显示的隐藏字段与函数，剔除内部临时字段) ═══════════════════
+function cloneRowValue(val) {
+  if (Array.isArray(val)) return val.map(cloneRowValue)
+  if (val instanceof Date) return new Date(val.getTime())
+  if (val && typeof val === 'object') {
+    const copy = {}
+    Object.keys(val).forEach(function(k) {
+      copy[k] = cloneRowValue(val[k])
+    })
+    return copy
+  }
+  return val
+}
+
+/**
+ * 收集表格当前全部行数据（完整保留未在 columns 中显示的隐藏字段及函数）
+ * @param {Object} [options]
+ * @param {boolean} [options.includeInternal=false] 是否保留 __<colKey>_labels 内部字段
+ * @param {boolean} [options.includeEmpty=true]     是否保留显示列全部为空的行
+ * @param {Function} [options.filter]               自定义行过滤函数 (row, index) => boolean
+ */
+function collectData(options) {
+  const opts = options || {}
+  const includeInternal = !!opts.includeInternal
+  const includeEmpty = opts.includeEmpty !== false
+  const filterFn = typeof opts.filter === 'function' ? opts.filter : null
+
+  // 1. 先提交当前仍在编辑态的单元格，防止用户未失焦直接点保存导致数据丢失
+  if (editR.value >= 0) {
+    finishEdit()
+  }
+
+  // 2. 收集需要剔除的内部临时字段
+  const internalKeySet = {}
+  if (!includeInternal) {
+    props.columns.forEach(function(col) {
+      internalKeySet['__' + col.key + '_labels'] = true
+    })
+  }
+
+  // 3. 逐行拷贝：完整保留 srcRow 上所有字段（含未显示字段、隐藏函数）
+  const result = []
+  for (let i = 0; i < localData.value.length; i++) {
+    const srcRow = localData.value[i]
+    if (!srcRow || typeof srcRow !== 'object') continue
+
+    if (!includeEmpty) {
+      const hasAnyColValue = props.columns.some(function(col) {
+        const v = srcRow[col.key]
+        if (Array.isArray(v)) return v.length > 0
+        if (typeof v === 'boolean') return v
+        return hasValue(v)
+      })
+      if (!hasAnyColValue) continue
+    }
+
+    const rowData = {}
+    Object.keys(srcRow).forEach(function(k) {
+      if (!includeInternal && internalKeySet[k]) return
+      rowData[k] = cloneRowValue(srcRow[k])
+    })
+
+    if (filterFn && !filterFn(rowData, i)) continue
+    result.push(rowData)
+  }
+
+  return result
 }
 
 // ═══════════════════ 全局监听与键盘导航 ═══════════════════
@@ -829,11 +905,11 @@ function onKey(e) {
   else if (e.shiftKey && e.key === 'ArrowLeft')  { e.preventDefault(); selC2.value = Math.max(0, selC2.value - 1) }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
     e.preventDefault()
-    if (selR.value >= 0) clip.value = JSON.parse(JSON.stringify(localData.value[selR.value]))
+    if (selR.value >= 0) clip.value = cloneRowValue(localData.value[selR.value])
   }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clip.value) {
     e.preventDefault()
-    localData.value.splice(selR.value + 1, 0, JSON.parse(JSON.stringify(clip.value)))
+    localData.value.splice(selR.value + 1, 0, cloneRowValue(clip.value))
     sync()
   }
 }
@@ -915,6 +991,7 @@ td.sel {
   outline: 2px solid var(--${namespace}-primary); outline-offset: -1px; z-index: 3; overflow: visible;
 }
 td.inr { background: rgba(190,0,0,.06) !important; }
+td.ro { cursor: default; color: var(--${namespace}-text-muted); }
 
 /* 单元格纯文本内容 (默认留白) */
 .xls-ci {

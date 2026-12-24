@@ -74,7 +74,27 @@ provide('dialogClose', () => {
   </#if>
 </#list>
 <@vue3.print_page_methods page=pageDef />
+<#--  检查页面是否存在页面级别的保存操作，需要防手抖设计  -->
+<#list page.widgets as button>
+  <#if button.value("action") == ""><#continue></#if>
+  <#assign action = valuebase.action(button.value("action"))>
+  <#if (action.method!"") == "save" && (action.resource!"") == "self">
 
+// 保存【${page.title!""}】页面数据
+const save${js.nameType(page.id)}Data = async () => {
+    <#list page.widgets as form>
+      <#if form.type != "entry_form" && form.type != "official_form" && form.type != "excel_form"><#continue></#if>
+  save${js.nameType(form.id)}Data();
+    </#list>
+}
+
+// 防止保存【${page.title!""}】页面数据手抖的变量和函数
+const { loading: is${js.nameType(page.id)}Submitting, run: handle${js.nameType(page.id)}Save } = useAsyncLock(save${js.nameType(page.id)}Data)
+    <#break>
+  </#if>
+</#list>
+
+// 页面加载初始化
 onMounted(async () => {
 <#-- 收集整理所有组件 -->
 <#assign optionable_widgets = {}>
@@ -111,7 +131,8 @@ onMounted(async () => {
   <#assign optVal = optionable_widgets[widget.id]>
   <#if widget.type == "select" || widget.type == "multiselect">
     <#if optVal.isRef>
-  ${js.nameVariable(widget.id)}Options.value = await sdk.fetch${js.nameType(inflector.pluralize(optVal.value.name))}AsOptions();
+  // 禁止全量带出
+  // ${js.nameVariable(widget.id)}Options.value = await sdk.fetch${js.nameType(inflector.pluralize(optVal.value.name))}AsOptions();
     <#else>
   ${js.nameVariable(widget.id)}Options.value = sdk.${js.nameVariable(widget.id)}Options;
     </#if>
