@@ -97,9 +97,15 @@ const save${js.nameType(form.id)}Data = async () => {
     is${js.nameType(form.id)}Submitting.value = false
   }
 }
+  <#list form.page.widgets as button>
+    <#if button.value("action") == ""><#continue></#if>
+    <#local action = valuebase.action(button.value("action"))>
+    <#if (action.method!"") != "save"><#continue></#if>
 
 // 防止保存【${form.title!""}】编辑表单手抖的变量和函数（如果存在页面级的保存，这个变量无效）
 const { loading: is${js.nameType(form.id)}Submitting, run: handle${js.nameType(form.id)}Save } = useAsyncLock(save${js.nameType(form.id)}Data)
+    <#break>
+  </#list>
 </#macro>
 
 <!----------------------------------------------------------------------------->
@@ -175,9 +181,15 @@ const save${js.nameType(form.id)}Data = async () => {
     is${js.nameType(form.id)}Submitting.value = false
   }
 }
+  <#list form.page.widgets as button>
+    <#if button.value("action") == ""><#continue></#if>
+    <#local action = valuebase.action(button.value("action"))>
+    <#if (action.method!"") != "save"><#continue></#if>
 
 // 防止保存【${form.title!""}】编辑表单手抖的变量和函数（如果存在页面级的保存，这个变量无效）
 const { loading: is${js.nameType(form.id)}Submitting, run: handle${js.nameType(form.id)}Save } = useAsyncLock(save${js.nameType(form.id)}Data)
+    <#break>
+  </#list>
 </#macro>
 
 <!----------------------------------------------------------------------------->
@@ -323,9 +335,15 @@ const load${js.nameType(form.id)}Rows = async () => {
     isLoading.value = false
   }
 }
+  <#list form.page.widgets as button>
+    <#if button.value("action") == ""><#continue></#if>
+    <#local action = valuebase.action(button.value("action"))>
+    <#if (action.method!"") != "save"><#continue></#if>
 
 // 防止保存【${form.title!""}】编辑表单手抖的变量和函数（如果存在页面级的保存，这个变量无效）
 const { loading: is${js.nameType(form.id)}Submitting, run: handle${js.nameType(form.id)}Save } = useAsyncLock(save${js.nameType(form.id)}Data)
+    <#break>
+  </#list>
 </#macro>
 
 <#macro print_excel_form_layout form indent=0>
@@ -1714,6 +1732,8 @@ import ${js.nameType(namespace)}Chart from '@/components/${namespace}-chart.vue'
 import { createChart } from '@/sdk/charts'    
     <#elseif widget.type == "select">
 import ${js.nameType(namespace)}Dropdown from '@/components/${namespace}-dropdown.vue'  
+    <#elseif widget.type == "lookup">
+import ${js.nameType(namespace)}Lookup from '@/components/${namespace}-lookup.vue'  
     <#elseif widget.type == "date">
 import ${js.nameType(namespace)}Datepicker from '@/components/${namespace}-datepicker.vue'  
     <#elseif widget.type == "time">

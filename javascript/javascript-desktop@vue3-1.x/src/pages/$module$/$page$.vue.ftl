@@ -132,7 +132,7 @@ onMounted(async () => {
   <#if widget.type == "select" || widget.type == "multiselect">
     <#if optVal.isRef>
   // 禁止全量带出
-  // ${js.nameVariable(widget.id)}Options.value = await sdk.fetch${js.nameType(inflector.pluralize(optVal.value.name))}AsOptions();
+  ${js.nameVariable(widget.id)}Options.value = await sdk.fetch${js.nameType(inflector.pluralize(optVal.value.name))}AsOptions();
     <#else>
   ${js.nameVariable(widget.id)}Options.value = sdk.${js.nameVariable(widget.id)}Options;
     </#if>

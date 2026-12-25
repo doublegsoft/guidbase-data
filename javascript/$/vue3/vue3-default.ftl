@@ -1,3 +1,4 @@
+<#import "/$/modelbase.ftl" as modelbase>
 <#import "/$/guidbase.ftl" as guidbase>
 <#include "vue3.ftl">
 <#function get_var pvar widget property>
@@ -288,7 +289,6 @@ ${""?left_pad(indent)}            <span class="${namespace}-lt__signoff-label">$
 ${""?left_pad(indent)}          </div>
 </#list>
 ${""?left_pad(indent)}        </div>
-
 <#if showSeal>
 ${""?left_pad(indent)}        <!-- 真实红印印章模拟 -->
 ${""?left_pad(indent)}        <div class="${namespace}-lt__seal">
@@ -1117,6 +1117,42 @@ ${""?left_pad(indent)}<${namespace}-dropdown data-test="${js.nameVariable(input.
 </#macro>
 
 <!----------------------------------------------------------------------------->
+<!--                              INPUT (LOOKUP)                             -->
+<!----------------------------------------------------------------------------->
+<#macro print_input_lookup_layout input plain=false indent=0>
+  <#local enumRef = typebase.enumref(input.value("data"))>
+  <#local refObj = model.findObjectByName(enumRef.name)>
+  <#local refObjIdAttr = refObj.getAttribute(enumRef.code)>
+  <#local refObjNameAttr = refObj.getAttribute(enumRef.text)>
+${""?left_pad(indent)}<${namespace}-lookup data-test="${js.nameVariable(input.id)}" 
+${""?left_pad(indent)}    :fetch-data="sdk.fetch${js.nameType(inflector.pluralize(enumRef.name))}"
+<#--  ${""?left_pad(indent)}    :fetch-modal-data="fetchStudentPage"
+${""?left_pad(indent)}    :fetch-by-id="getStudentById"  -->
+${""?left_pad(indent)}    :fetch-params="{ semester_id: '' }"
+${""?left_pad(indent)}    :page-size="10"
+${""?left_pad(indent)}    :limit="10"
+${""?left_pad(indent)}    :field-mapping="{
+${""?left_pad(indent)}      value: '${modelbase.get_attribute_sql_name(refObjIdAttr)}',
+${""?left_pad(indent)}      label: '${modelbase.get_attribute_sql_name(refObjNameAttr)}',
+  <#if refObj.getAttribute("code")??>
+${""?left_pad(indent)}      code: '${modelbase.get_attribute_sql_name(refObj.getAttribute("code"))}',
+  </#if>
+<#--  ${""?left_pad(indent)}      sub: 'collegeName',
+${""?left_pad(indent)}      tag: 'statusLabel',
+${""?left_pad(indent)}      tagTone: 'statusTone'  -->
+${""?left_pad(indent)}    }"
+${""?left_pad(indent)}    modal-title="选择${modelbase.get_object_label(refObj)}"
+${""?left_pad(indent)}    :modal-columns="[
+  <#if refObj.getAttribute("code")??>
+${""?left_pad(indent)}      { key: '${modelbase.get_attribute_sql_name(refObj.getAttribute("code"))}', title: '${modelbase.get_attribute_label(refObj.getAttribute("code"))}' },
+  </#if>
+${""?left_pad(indent)}      { key: '${modelbase.get_attribute_sql_name(refObjNameAttr)}', title: '${modelbase.get_attribute_label(refObjNameAttr)}' },
+${""?left_pad(indent)}    ]"
+${""?left_pad(indent)}    :clearable="true" 
+${""?left_pad(indent)}    v-model="${guidbase.name_input_variable(input)}"<#if plain> plain</#if> />
+</#macro>
+
+<!----------------------------------------------------------------------------->
 <!--                              INPUT (SWITCH)                             -->
 <!----------------------------------------------------------------------------->
 <#macro print_input_switch_layout input plain=false indent=0>
@@ -1277,6 +1313,8 @@ ${""?left_pad(indent)}</${namespace}-dialog>
 <@print_buttons_layout buttons=widget indent=indent />
   <#elseif widget.type == "select">
 <@print_input_select_layout input=widget indent=indent />
+  <#elseif widget.type == "lookup">
+<@print_input_lookup_layout input=widget indent=indent />
   <#elseif widget.type == "switch">
 <@print_input_switch_layout input=widget indent=indent />
   <#elseif widget.type == "date">
