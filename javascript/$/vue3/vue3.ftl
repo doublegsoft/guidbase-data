@@ -1541,24 +1541,37 @@ const load${typePrefix}Data = async () => {
 <!--                                  CHART                                  -->
 <!----------------------------------------------------------------------------->
 <#macro print_chart_variables chart indent=0>
-
+  <#local numAttrs = []>
+  <#local dimAttrs = []>
+  <#local url = valuebase.url(chart.value("data"))>
+  <#local obj = model.findObjectByName(url.resource)>
+  <#list obj.attributes as attr>
+    <#if attr.type.name == "number">
+      <#local numAttrs += [attr]>
+    <#elseif attr.isLabelled("dimension")>
+      <#local dimAttrs += [attr]>
+    </#if>
+  </#list>
+${""?left_pad(indent)}
 ${""?left_pad(indent)}/**
 ${""?left_pad(indent)} * ${js.nameVariable(chart.id)}【数据图表】相关变量
 ${""?left_pad(indent)} */
 ${""?left_pad(indent)}const ${js.nameVariable(chart.id)}Data = ref([])
 ${""?left_pad(indent)}const ${js.nameVariable(chart.id)}Conf = computed(() =>
-  <#if chart.value("plot") == "pie">
-${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).pie().x('month').y('amount').sum().build()
+  <#if dimAttrs?size == 0 || numAttrs?size == 0>
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).pie().x('TODO').y('TODO').sum().build()
+  <#elseif chart.value("plot") == "pie">
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).pie().x('${modelbase.get_attribute_sql_name(dimAttrs[0])}').y('${modelbase.get_attribute_sql_name(numAttrs[0])}').sum().build()
   <#elseif chart.value("plot") == "line">
-${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).line().x('month').split('category').y('amount').avg().build()
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).line().x('${modelbase.get_attribute_sql_name(dimAttrs[0])}')<#if (dimAttrs?size > 1)>.split('${modelbase.get_attribute_sql_name(dimAttrs[1])}')</#if>.y('${modelbase.get_attribute_sql_name(numAttrs[0])}').avg().build()
   <#elseif chart.value("plot") == "bar">
-${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar().x('month').split('category').y('amount').sum().build()
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar().x('${modelbase.get_attribute_sql_name(dimAttrs[0])}')<#if (dimAttrs?size > 1)>.split('${modelbase.get_attribute_sql_name(dimAttrs[1])}')</#if>.y('${modelbase.get_attribute_sql_name(numAttrs[0])}').sum().build()
   <#elseif chart.value("plot") == "stack">
-${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar().x('month').split('category').y('amount').sum().stack().build()
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).stack().x('${modelbase.get_attribute_sql_name(dimAttrs[0])}')<#if (dimAttrs?size > 1)>.split('${modelbase.get_attribute_sql_name(dimAttrs[1])}')</#if>.y('${modelbase.get_attribute_sql_name(numAttrs[0])}').sum().stack().build()
   <#elseif chart.value("plot") == "heat">
-${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar().x('month').split('category').y('amount').sum().stack().build()
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).heat().x('${modelbase.get_attribute_sql_name(dimAttrs[0])}')<#if (dimAttrs?size > 1)>.split('${modelbase.get_attribute_sql_name(dimAttrs[1])}')</#if>.y('${modelbase.get_attribute_sql_name(numAttrs[0])}').sum().build()
   <#elseif chart.value("plot") == "scatter">
-${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar().x('month').split('category').y('amount').sum().stack().build()
+${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).scatter().x('${modelbase.get_attribute_sql_name(dimAttrs[0])}')<#if (dimAttrs?size > 1)>.split('${modelbase.get_attribute_sql_name(dimAttrs[1])}')</#if>.y('${modelbase.get_attribute_sql_name(numAttrs[0])}').sum().build()
   </#if>
 )
 </#macro>
@@ -1571,7 +1584,7 @@ ${""?left_pad(indent)}  createChart(${js.nameVariable(chart.id)}Data.value).bar(
  */
 const load${js.nameType(chart.id)}Rows = async (params, pageNumber, pageSize) => {
   try {
-    const data = await sdk.fetch${js.nameType(inflector.pluralize(url.resource))}AsChartData(params, (pageNumber - 1) * pageSize, pageSize)
+    const data = await sdk.fetch${js.nameType(url.resource)}SeriesData(params)
     ${js.nameVariable(chart.id)}Data.value = data
   } catch (error) {
     fb.error('发生错误', error)

@@ -1,7 +1,17 @@
 <template>
   <div class="xls-wrap">
-    <div class="xls-sheet" ref="sheetRef">
-      <table>
+    <!-- 1. 独立表头容器：不参与纵向滚动，固定零抖动 -->
+    <div class="xls-head-wrap" ref="headWrapRef">
+      <table class="xls-table">
+        <colgroup>
+          <col class="xls-col-rh" />
+          <col
+            v-for="(col, ci) in columns"
+            :key="col.key"
+            :style="colGroupStyle(ci)"
+          />
+          <col v-if="scrollbarWidth > 0" :style="{ width: scrollbarWidth + 'px' }" />
+        </colgroup>
         <thead>
           <tr>
             <th class="xls-corner"></th>
@@ -17,8 +27,28 @@
               <span v-if="sortIdx === ci" class="xls-sort">{{ sortDir === 1 ? '▲' : '▼' }}</span>
               <div class="xls-resize" @mousedown.stop="startResize($event, ci)"></div>
             </th>
+            <!-- 纵向滚动条等宽占位格 -->
+            <th
+              v-if="scrollbarWidth > 0"
+              class="xls-ch xls-ch--gutter"
+              :style="gutterStyle"
+            ></th>
           </tr>
         </thead>
+      </table>
+    </div>
+
+    <!-- 2. 独立表体滚动容器：只滚数据行，行号列横向固定 -->
+    <div class="xls-sheet" ref="sheetRef" @scroll="onSheetScroll">
+      <table class="xls-table">
+        <colgroup>
+          <col class="xls-col-rh" />
+          <col
+            v-for="(col, ci) in columns"
+            :key="col.key"
+            :style="colGroupStyle(ci)"
+          />
+        </colgroup>
         <tbody>
           <tr v-for="(row, ri) in localData" :key="ri">
             <th
@@ -248,14 +278,54 @@ const colW = ref({})
 const styles = ref({})
 const clip = ref(null)
 const localData = ref([])
+const headWrapRef = ref(null)
 const sheetRef = ref(null)
+const scrollbarWidth = ref(0)
+
+let resizeObserver = null
+let lastScrollLeft = 0
+
+const gutterStyle = computed(function() {
+  const sw = scrollbarWidth.value + 'px'
+  return { width: sw, minWidth: sw, maxWidth: sw, padding: 0 }
+})
+
+function updateMetrics() {
+  const el = sheetRef.value
+  if (!el) return
+  const sbw = Math.max(0, el.offsetWidth - el.clientWidth)
+  if (sbw !== scrollbarWidth.value) {
+    scrollbarWidth.value = sbw
+  }
+  if (headWrapRef.value && headWrapRef.value.scrollLeft !== el.scrollLeft) {
+    headWrapRef.value.scrollLeft = el.scrollLeft
+  }
+}
+
+// 横向滚动同帧同步到表头；纵向滚动完全不触碰表头，0px 零抖动
+function onSheetScroll() {
+  const el = sheetRef.value
+  if (!el) return
+  if (el.scrollLeft !== lastScrollLeft) {
+    lastScrollLeft = el.scrollLeft
+    if (headWrapRef.value) {
+      headWrapRef.value.scrollLeft = el.scrollLeft
+    }
+  }
+}
 
 watch(
   function() { return props.data },
   function(v) {
     localData.value = v.map(function(r) { return { ...r } })
+    nextTick(updateMetrics)
   },
   { immediate: true, deep: true }
+)
+
+watch(
+  function() { return [localData.value.length, props.columns.length] },
+  function() { nextTick(updateMetrics) }
 )
 
 // ═══════════════════ 远端数据模式 ═══════════════════
@@ -285,14 +355,13 @@ async function loadData() {
   } finally {
     if (id === reqId) {
       loading.value = false
+      nextTick(updateMetrics)
     }
   }
 }
 
 watch(function() { return props.fetchParams }, function() { if (isServerMode.value) loadData() })
 watch(function() { return props.fetchData }, function() { if (isServerMode.value) loadData() })
-
-onMounted(function() { if (isServerMode.value) loadData() })
 
 function refresh() { loadData() }
 defineExpose({ refresh: refresh, loading: loading, collectData: collectData })
@@ -511,18 +580,24 @@ const range = computed(function() {
 })
 
 // ═══════════════════ Style ═══════════════════
+function colGroupStyle(ci) {
+  const wpx = w(ci) + 'px'
+  return { width: wpx }
+}
+
 function colStyle(ci) {
-  const wpx = w(ci)
-  return { width: wpx + 'px', minWidth: wpx + 'px' }
+  const wpx = w(ci) + 'px'
+  return { width: wpx, minWidth: wpx, maxWidth: wpx }
 }
 
 function tdStyle(ri, ci) {
-  const wpx = w(ci)
+  const wpx = w(ci) + 'px'
   const s = gs(ri, ci)
   const isEditing = editR.value === ri && editC.value === ci
   return {
-    width: wpx + 'px',
-    minWidth: wpx + 'px',
+    width: wpx,
+    minWidth: wpx,
+    maxWidth: wpx,
     fontWeight: s.bold ? '700' : undefined,
     fontStyle: s.italic ? 'italic' : undefined,
     textDecoration: s.underline ? 'underline' : undefined,
@@ -728,12 +803,14 @@ function startResize(e, ci) {
 function onResize(e) {
   if (rzCi < 0) return
   colW.value = { ...colW.value, [rzCi]: Math.max(30, rzW + (e.clientX - rzX)) }
+  nextTick(updateMetrics)
 }
 
 function stopResize() {
   rzCi = -1
   document.removeEventListener('mousemove', onResize)
   document.removeEventListener('mouseup', stopResize)
+  nextTick(updateMetrics)
 }
 
 // ═══════════════════ Context menu ═══════════════════
@@ -928,51 +1005,133 @@ function onDocClick(e) {
 onMounted(function() {
   document.addEventListener('keydown', onKey)
   document.addEventListener('mousedown', onDocClick)
+  nextTick(function() {
+    updateMetrics()
+    if (typeof ResizeObserver !== 'undefined' && sheetRef.value) {
+      resizeObserver = new ResizeObserver(updateMetrics)
+      resizeObserver.observe(sheetRef.value)
+    }
+  })
+  if (isServerMode.value) loadData()
 })
 
 onUnmounted(function() {
   document.removeEventListener('keydown', onKey)
   document.removeEventListener('mousedown', onDocClick)
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
 })
 </script>
 
 <style scoped>
 /* ══════════════════════════════════════════════
-   Excel Grid — 党政红色风 (BNR Design System)
+   Excel Grid — Header / Body 分离固定表头（零抖动）
    ══════════════════════════════════════════════ */
-.xls-wrap { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.xls-wrap {
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
-/* Sheet */
-.xls-sheet { flex: 1; overflow: auto; }
+/* 独立表头容器：不参与纵向滚动 */
+.xls-head-wrap {
+  flex-shrink: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--${namespace}-primary-bg);
+}
+
+/* Sheet 表体滚动区 */
+.xls-sheet {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .xls-sheet::-webkit-scrollbar { width: 10px; height: 10px; }
 .xls-sheet::-webkit-scrollbar-track { background: var(--${namespace}-bg-page); }
 .xls-sheet::-webkit-scrollbar-thumb { background: var(--${namespace}-border); border-radius: 5px; border: 2px solid var(--${namespace}-bg-page); }
 
-table { border-collapse: collapse; table-layout: fixed; }
-.xls-corner {
-  position: sticky; top: 0; left: 0; z-index: 12;
-  background: var(--${namespace}-primary-bg); border: 1px solid var(--${namespace}-border-light); width: 46px; min-width: 46px;
+.xls-table {
+  width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
 }
 
-/* Column headers */
+.xls-col-rh {
+  width: 46px;
+}
+
+.xls-corner {
+  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  z-index: 12;
+  background: var(--${namespace}-primary-bg);
+  border-top: 1px solid var(--${namespace}-border-light);
+  border-left: 1px solid var(--${namespace}-border-light);
+  border-right: 1px solid var(--${namespace}-border-light);
+  border-bottom: 1px solid var(--${namespace}-border-light);
+  width: 46px;
+  min-width: 46px;
+  max-width: 46px;
+}
+
+/* Column headers（无需纵向 sticky，物理零抖动） */
 th.xls-ch {
-  position: sticky; top: 0; z-index: 10;
-  background: var(--${namespace}-primary-bg); border: 1px solid var(--${namespace}-border-light);
-  text-align: center; font-weight: 600; color: var(--${namespace}-text-muted);
-  padding: 4px 6px; cursor: pointer; user-select: none;
-  font-size: 12px; white-space: nowrap;
+  box-sizing: border-box;
+  position: relative;
+  background: var(--${namespace}-primary-bg);
+  border-top: 1px solid var(--${namespace}-border-light);
+  border-right: 1px solid var(--${namespace}-border-light);
+  border-bottom: 1px solid var(--${namespace}-border-light);
+  text-align: center;
+  font-weight: 600;
+  color: var(--${namespace}-text-muted);
+  padding: 4px 6px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  white-space: nowrap;
   transition: background 0.15s ease;
 }
 th.xls-ch:hover { background: var(--${namespace}-primary-hover); }
 th.xls-ch.sc { background: var(--${namespace}-primary-hover); color: var(--${namespace}-primary-dark); }
+th.xls-ch--gutter {
+  cursor: default;
+  border-left: none;
+  border-right: 1px solid var(--${namespace}-border-light);
+  background: var(--${namespace}-primary-bg);
+}
 
-/* Row headers */
+/* Row headers（仅横向固定） */
 th.xls-rh {
-  position: sticky; left: 0; z-index: 9;
-  background: var(--${namespace}-primary-bg); border: 1px solid var(--${namespace}-border-light);
-  text-align: center; font-weight: 400; color: var(--${namespace}-text-muted);
-  padding: 2px 4px; user-select: none; font-size: 11px; cursor: pointer;
-  width: 46px; min-width: 46px;
+  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  z-index: 9;
+  background: var(--${namespace}-primary-bg);
+  border-left: 1px solid var(--${namespace}-border-light);
+  border-right: 1px solid var(--${namespace}-border-light);
+  border-bottom: 1px solid var(--${namespace}-border-light);
+  text-align: center;
+  font-weight: 400;
+  color: var(--${namespace}-text-muted);
+  padding: 2px 4px;
+  user-select: none;
+  font-size: 11px;
+  cursor: pointer;
+  width: 46px;
+  min-width: 46px;
+  max-width: 46px;
   transition: background 0.15s ease;
 }
 th.xls-rh:hover { background: var(--${namespace}-primary-hover); }
@@ -980,23 +1139,40 @@ th.xls-rh.sr { background: var(--${namespace}-primary-hover); }
 
 /* Data cells */
 td {
-  border: 1px solid var(--${namespace}-border-light); padding: 0; height: 24px;
-  vertical-align: middle; cursor: cell; position: relative; overflow: hidden;
-  font-size: 13px; color: var(--${namespace}-text);
+  box-sizing: border-box;
+  border-right: 1px solid var(--${namespace}-border-light);
+  border-bottom: 1px solid var(--${namespace}-border-light);
+  padding: 0;
+  height: 24px;
+  vertical-align: middle;
+  cursor: cell;
+  position: relative;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--${namespace}-text);
 }
 tr:nth-child(even) td { background: var(--${namespace}-bg-page); }
 tr:nth-child(odd) td  { background: var(--${namespace}-bg); }
 td.sel {
   background: rgba(190,0,0,.10) !important;
-  outline: 2px solid var(--${namespace}-primary); outline-offset: -1px; z-index: 3; overflow: visible;
+  outline: 2px solid var(--${namespace}-primary);
+  outline-offset: -1px;
+  z-index: 3;
+  overflow: visible;
 }
 td.inr { background: rgba(190,0,0,.06) !important; }
 td.ro { cursor: default; color: var(--${namespace}-text-muted); }
 
 /* 单元格纯文本内容 (默认留白) */
 .xls-ci {
-  padding: 1px 6px; height: 100%; display: flex; align-items: center;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  padding: 1px 6px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 .xls-ci--r { justify-content: flex-end; }
 .xls-cbc { display: flex; align-items: center; justify-content: center; height: 100%; }
@@ -1004,16 +1180,29 @@ td.ro { cursor: default; color: var(--${namespace}-text-muted); }
 
 /* Edit input — 普通文本输入高亮 */
 .xls-input {
-  position: absolute; inset: 0; z-index: 20; width: 100%; height: 100%;
-  padding: 1px 6px; border: none; outline: 2px solid var(--${namespace}-primary);
-  font-size: 13px; font-family: inherit; background: var(--${namespace}-bg);
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 1px 6px;
+  border: none;
+  outline: 2px solid var(--${namespace}-primary);
+  font-size: 13px;
+  font-family: inherit;
+  background: var(--${namespace}-bg);
   box-shadow: 0 0 0 4px rgba(190,0,0,.15), 0 2px 12px rgba(0,0,0,.15);
 }
 
 /* 单元格内嵌组件编辑态容器 */
 .xls-cell-comp {
-  position: absolute; inset: 0; z-index: 20; display: flex; align-items: center;
-  background: var(--${namespace}-bg); outline: 2px solid var(--${namespace}-primary);
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  background: var(--${namespace}-bg);
+  outline: 2px solid var(--${namespace}-primary);
   box-shadow: 0 0 0 4px rgba(190,0,0,.15), 0 2px 12px rgba(0,0,0,.15);
 }
 
@@ -1039,23 +1228,38 @@ td.ro { cursor: default; color: var(--${namespace}-text-muted); }
 
 /* 列宽拖拽指示线 */
 .xls-resize {
-  position: absolute; right: -3px; top: 0; width: 6px; height: 100%;
-  cursor: col-resize; z-index: 11;
+  position: absolute;
+  right: -3px;
+  top: 0;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 11;
 }
 .xls-resize:hover { background: rgba(190,0,0,.25); }
 .xls-sort { font-size: 10px; margin-left: 2px; opacity: .5; }
 
 /* 右键菜单 Context menu */
 .xls-ctx {
-  position: fixed; z-index: 9998;
-  background: var(--${namespace}-bg); border: 1px solid var(--${namespace}-border-light);
-  border-radius: 2px; box-shadow: 0 4px 16px rgba(45,37,34,.10);
-  min-width: 170px; padding: 4px 0; font-size: 13px;
+  position: fixed;
+  z-index: 9998;
+  background: var(--${namespace}-bg);
+  border: 1px solid var(--${namespace}-border-light);
+  border-radius: 2px;
+  box-shadow: 0 4px 16px rgba(45,37,34,.10);
+  min-width: 170px;
+  padding: 4px 0;
+  font-size: 13px;
 }
 .xls-cxi {
-  padding: 5px 16px; cursor: pointer;
-  display: flex; align-items: center; gap: 8px; white-space: nowrap;
-  color: var(--${namespace}-text); transition: background 0.15s ease;
+  padding: 5px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  color: var(--${namespace}-text);
+  transition: background 0.15s ease;
 }
 .xls-cxi:hover { background: var(--${namespace}-primary-bg); }
 .xls-cxi i { font-size: 14px; color: var(--${namespace}-text-muted); width: 16px; }

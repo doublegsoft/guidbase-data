@@ -18,10 +18,10 @@
     <#local spans += span>
   </#list>
   <#local cols = 24 / spans>
-${""?left_pad(indent)}<div class="${namespace}-row ${namespace}-row--gap-sm">
+${""?left_pad(indent)}<div class="${namespace}-row<#if row.value("height") == "fill"> ${namespace}-row-fill</#if> ${namespace}-row--gap-sm">
   <#list row.children as child>
     <#local span = child.value("span","1")?number>
-${""?left_pad(indent)}  <div class="${namespace}-col-${cols * span}">
+${""?left_pad(indent)}  <div class="${namespace}-col-${cols * span}<#if row.value("height") == "fill"> ${namespace}-col-fill</#if>">
     <#if child.type == "column">
       <#list child.children as grandchild>
 <@print_widget_layout widget=grandchild indent=indent+4 />
@@ -560,7 +560,7 @@ ${""?left_pad(indent)}</div>
 <!--                                LIST VIEW                                -->
 <!----------------------------------------------------------------------------->
 <#macro print_list_view_layout list indent=0>
-${""?left_pad(indent)}<div class="${namespace}-panel ${namespace}-list-view">
+${""?left_pad(indent)}<div class="${namespace}-panel">
 ${""?left_pad(indent)}  <!-- 顶部 Title 栏 -->
 ${""?left_pad(indent)}  <div class="${namespace}-panel-head<#if list.value('theme', '') != ''> ${namespace}-panel-head--${list.value('theme')}</#if>">
 ${""?left_pad(indent)}    <span class="${namespace}-panel-title">${list.title!'待办事项'}</span>
@@ -573,7 +573,7 @@ ${""?left_pad(indent)}    </span>
 ${""?left_pad(indent)}    </#if>
 ${""?left_pad(indent)}  </div>
 ${""?left_pad(indent)}  <!-- 紧凑列表项容器 -->
-${""?left_pad(indent)}  <div class="${namespace}-summary-list">
+${""?left_pad(indent)}  <div class="${namespace}-list-view">
 ${""?left_pad(indent)}    <div
 ${""?left_pad(indent)}      v-for="(row, index) in ${js.nameVariable(list.id)}Rows"
 ${""?left_pad(indent)}      :key="row.id || index"

@@ -1,73 +1,107 @@
 <template>
-  <div class="${namespace}-ft" :style="{ height: height }">
+  <div class="${namespace}-ft" :style="rootStyle">
     <!-- 加载遮罩 -->
     <div v-if="loading" class="${namespace}-ft__loading-mask">
       <span class="${namespace}-ft__loading-text">加载中...</span>
     </div>
 
-    <!-- 左阴影 -->
-    <div class="${namespace}-ft__shadow ${namespace}-ft__shadow--left" :class="{ 'is-visible': showLeftShadow }"></div>
-    <!-- 右阴影 -->
-    <div class="${namespace}-ft__shadow ${namespace}-ft__shadow--right" :class="{ 'is-visible': showRightShadow }"></div>
+    <!-- 主体区（表头 + 表体，滚动阴影只覆盖此区域，不遮挡分页） -->
+    <div class="${namespace}-ft__main">
+      <!-- 左阴影 -->
+      <div class="${namespace}-ft__shadow ${namespace}-ft__shadow--left" :class="{ 'is-visible': showLeftShadow }"></div>
+      <!-- 右阴影 -->
+      <div class="${namespace}-ft__shadow ${namespace}-ft__shadow--right" :class="{ 'is-visible': showRightShadow }"></div>
 
-    <div
-      ref="wrapRef"
-      class="${namespace}-ft__wrap"
-      @scroll="onScroll"
-    >
-      <table class="${namespace}-ft__table">
-        <thead>
-          <tr>
-            <th
+      <!-- 1. 独立表头容器：不参与纵向滚动，物理零抖动 -->
+      <div ref="headWrapRef" class="${namespace}-ft__head-wrap">
+        <table class="${namespace}-ft__table">
+          <colgroup>
+            <col
               v-for="col in columns"
               :key="col.key"
-              :class="thClasses(col)"
-              :style="colStyle(col)"
-            >
-              {{ col.title }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="displayData.length === 0">
-            <td :colspan="columns.length" class="${namespace}-ft__empty">
-              {{ loading ? '加载中...' : '暂无数据' }}
-            </td>
-          </tr>
-          <tr
-            v-for="(row, rowIndex) in displayData"
-            :key="String(row[idKey])"
-            :data-id="String(row[idKey])"
-            :class="rowClasses(row)"
-            @click="onRowClick($event, row, rowIndex)"
-          >
-            <td
+              :style="{ width: col.width || '120px' }"
+            />
+            <col
+              v-if="scrollbarWidth > 0"
+              :style="{ width: scrollbarWidth + 'px' }"
+            />
+          </colgroup>
+          <thead>
+            <tr>
+              <th
+                v-for="col in columns"
+                :key="col.key"
+                :class="thClasses(col)"
+                :style="colStyle(col, true)"
+              >
+                {{ col.title }}
+              </th>
+              <!-- 纵向滚动条等宽占位列，确保表头与表体列线对齐 -->
+              <th
+                v-if="scrollbarWidth > 0"
+                class="${namespace}-ft__th ${namespace}-ft__th--gutter"
+                :style="gutterStyle"
+              ></th>
+            </tr>
+          </thead>
+        </table>
+      </div>
+
+      <!-- 2. 独立表体滚动容器：只滚数据行 -->
+      <div
+        ref="bodyWrapRef"
+        class="${namespace}-ft__body-wrap"
+        @scroll="onBodyScroll"
+      >
+        <table class="${namespace}-ft__table">
+          <colgroup>
+            <col
               v-for="col in columns"
               :key="col.key"
-              :class="tdClasses(col)"
-              :style="colStyle(col)"
+              :style="{ width: col.width || '120px' }"
+            />
+          </colgroup>
+          <tbody>
+            <tr v-if="displayData.length === 0">
+              <td :colspan="columns.length" class="${namespace}-ft__empty">
+                {{ loading ? '加载中...' : '暂无数据' }}
+              </td>
+            </tr>
+            <tr
+              v-for="(row, rowIndex) in displayData"
+              :key="String(row[idKey])"
+              :data-id="String(row[idKey])"
+              :class="rowClasses(row)"
+              @click="onRowClick($event, row, rowIndex)"
             >
-              <!-- 1. 自定义 render 渲染 -->
-              <span v-if="col.render" v-html="col.render(getCellValue(row, col), row) ?? ''"></span>
+              <td
+                v-for="col in columns"
+                :key="col.key"
+                :class="tdClasses(col)"
+                :style="colStyle(col, false)"
+              >
+                <!-- 1. 自定义 render 渲染 -->
+                <span v-if="col.render" v-html="col.render(getCellValue(row, col), row) ?? ''"></span>
 
-              <!-- 2. Tag 数组拆分显示 -->
-              <div v-else-if="isTagCell(row, col)" class="${namespace}-ft__tags">
-                <span
-                  v-for="(tag, tIdx) in getTags(row, col)"
-                  :key="tIdx"
-                  class="${namespace}-ft__tag"
-                  :style="getTagStyle(tag, col, tIdx)"
-                >
-                  {{ getTagLabel(tag) }}
-                </span>
-              </div>
+                <!-- 2. Tag 数组拆分显示 -->
+                <div v-else-if="isTagCell(row, col)" class="${namespace}-ft__tags">
+                  <span
+                    v-for="(tag, tIdx) in getTags(row, col)"
+                    :key="tIdx"
+                    class="${namespace}-ft__tag"
+                    :style="getTagStyle(tag, col, tIdx)"
+                  >
+                    {{ getTagLabel(tag) }}
+                  </span>
+                </div>
 
-              <!-- 3. 普通文本 -->
-              <template v-else>{{ getCellValue(row, col) }}</template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                <!-- 3. 普通文本 -->
+                <template v-else>{{ getCellValue(row, col) }}</template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- 分页 -->
@@ -83,13 +117,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import ${js.nameType(namespace)}Pagination from './${namespace}-pagination.vue'
 
 const props = defineProps({
   columns:      { type: Array,    required: true },
   data:         { type: Array,    default: () => [] },
-  height:       { type: String,   default: '400px' },
+  height:       { type: String,   default: '' },
   idKey:        { type: String,   default: 'id' },
   rowClassName: { type: Function, default: null },
   total:        { type: Number,   default: 0 },
@@ -110,9 +144,36 @@ const props = defineProps({
 
 const emit = defineEmits(['row-click', 'row-action', 'update:currentPage', 'update:pageSize'])
 
-const wrapRef = ref(null)
+const headWrapRef = ref(null)
+const bodyWrapRef = ref(null)
+const scrollbarWidth  = ref(0)
 const showLeftShadow  = ref(false)
 const showRightShadow = ref(false)
+
+let resizeObserver = null
+let shadowRaf = 0
+let lastScrollLeft = 0
+
+// 只有显式传入 height 时才写内联高度，避免覆盖父级 flex: 1
+const rootStyle = computed(() => (props.height ? { height: props.height } : null))
+
+// 滚动条占位表头样式（存在右固定列时自身也贴右 sticky）
+const gutterStyle = computed(() => {
+  const w = scrollbarWidth.value + 'px'
+  const hasRightFixed = props.columns.some(c => c.fixed === 'right')
+  const style = {
+    width: w,
+    minWidth: w,
+    maxWidth: w,
+    padding: 0,
+  }
+  if (hasRightFixed) {
+    style.position = 'sticky'
+    style.right = '0px'
+    style.zIndex = 5
+  }
+  return style
+})
 
 // ── 远端数据模式 ──
 const hasFetcher = computed(() => typeof props.fetchData === 'function')
@@ -243,7 +304,7 @@ async function loadData() {
   } finally {
     if (id === reqId) {
       loading.value = false
-      nextTick(() => onScroll())
+      nextTick(() => updateMetrics())
     }
   }
 }
@@ -271,9 +332,72 @@ function onPageChange({ currentPage: cp, pageSize: ps }) {
   }
 }
 
+// ── 计算纵向滚动条宽度与滚动阴影 ──
+function updateMetrics() {
+  const el = bodyWrapRef.value
+  if (!el) return
+  const sbw = Math.max(0, el.offsetWidth - el.clientWidth)
+  if (sbw !== scrollbarWidth.value) {
+    scrollbarWidth.value = sbw
+  }
+  updateShadows()
+  if (headWrapRef.value && headWrapRef.value.scrollLeft !== el.scrollLeft) {
+    headWrapRef.value.scrollLeft = el.scrollLeft
+  }
+}
+
+function updateShadows() {
+  const el = bodyWrapRef.value
+  if (!el) return
+  const nextLeft = el.scrollLeft > 0
+  const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+  if (nextLeft !== showLeftShadow.value) showLeftShadow.value = nextLeft
+  if (nextRight !== showRightShadow.value) showRightShadow.value = nextRight
+}
+
+function scheduleShadowUpdate() {
+  if (shadowRaf) return
+  shadowRaf = requestAnimationFrame(() => {
+    shadowRaf = 0
+    updateShadows()
+  })
+}
+
+// 横向滚动同帧同步到表头；纵向滚动完全不触碰表头，0px 零抖动
+function onBodyScroll() {
+  const el = bodyWrapRef.value
+  if (!el) return
+  if (el.scrollLeft !== lastScrollLeft) {
+    lastScrollLeft = el.scrollLeft
+    if (headWrapRef.value) {
+      headWrapRef.value.scrollLeft = el.scrollLeft
+    }
+    scheduleShadowUpdate()
+  }
+}
+
 onMounted(() => {
-  nextTick(() => onScroll())
+  nextTick(() => {
+    updateMetrics()
+    if (typeof ResizeObserver !== 'undefined' && bodyWrapRef.value) {
+      resizeObserver = new ResizeObserver(() => {
+        updateMetrics()
+      })
+      resizeObserver.observe(bodyWrapRef.value)
+    }
+  })
   if (hasFetcher.value) loadData()
+})
+
+onUnmounted(() => {
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
+  if (shadowRaf) {
+    cancelAnimationFrame(shadowRaf)
+    shadowRaf = 0
+  }
 })
 
 // ── 行点击与操作按钮事件委托 ──
@@ -323,18 +447,21 @@ function parseWidth(w) {
   return isNaN(n) ? 120 : n
 }
 
-// ── column style ──
-function colStyle(col) {
+// ── column style（表头右固定列自动加上滚动条占位宽度） ──
+function colStyle(col, isHeader) {
+  const w = col.width || '120px'
   const style = {
-    width: col.width || '120px',
-    minWidth: col.width || '120px',
+    width: w,
+    minWidth: w,
+    maxWidth: w,
   }
   if (col.fixed === 'left') {
     style.position = 'sticky'
     style.left = (leftOffsets.value[col.key] || 0) + 'px'
   } else if (col.fixed === 'right') {
     style.position = 'sticky'
-    style.right = (rightOffsets.value[col.key] || 0) + 'px'
+    const baseRight = rightOffsets.value[col.key] || 0
+    style.right = (isHeader ? baseRight + scrollbarWidth.value : baseRight) + 'px'
   }
   if (col.align) style.textAlign = col.align
   return style
@@ -386,17 +513,9 @@ function rowClasses(row) {
   return parts
 }
 
-// ── scroll shadows ──
-function onScroll() {
-  const el = wrapRef.value
-  if (!el) return
-  showLeftShadow.value  = el.scrollLeft > 0
-  showRightShadow.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-}
-
-// 外部 data 变化时刷新滚动阴影
-watch(() => props.data, () => {
-  nextTick(() => onScroll())
+// 外部数据或列变化时刷新滚动条占位和阴影
+watch([() => props.data, () => props.columns, () => displayData.value.length], () => {
+  nextTick(() => updateMetrics())
 })
 
 /** 手动刷新数据，回到第 1 页 */
@@ -410,9 +529,16 @@ defineExpose({
   refresh,
   /** 内部加载状态 */
   loading,
-  scrollToLeft: () => { if (wrapRef.value) wrapRef.value.scrollLeft = 0 },
+  scrollToLeft: () => {
+    if (bodyWrapRef.value) bodyWrapRef.value.scrollLeft = 0
+    if (headWrapRef.value) headWrapRef.value.scrollLeft = 0
+  },
   scrollToRight: () => {
-    if (wrapRef.value) wrapRef.value.scrollLeft = wrapRef.value.scrollWidth
+    if (bodyWrapRef.value) {
+      const max = bodyWrapRef.value.scrollWidth
+      bodyWrapRef.value.scrollLeft = max
+      if (headWrapRef.value) headWrapRef.value.scrollLeft = max
+    }
   },
 })
 </script>
@@ -420,6 +546,7 @@ defineExpose({
 <style scoped>
 /* ═══════════════════════════════════════════
    BNR FixedTable — ${namespace}-ft
+   Header / Body 双表分离架构（纵向零抖动）
    固定列表格：左侧/右侧列固定，中间滚动
    支持远端数据获取 + 分页
    ═══════════════════════════════════════════ */
@@ -428,12 +555,28 @@ defineExpose({
   position: relative;
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
   overflow: hidden;
   border: 1px solid var(--${namespace}-border);
   background: var(--${namespace}-bg);
   font-family: var(--${namespace}-font, "Microsoft YaHei", sans-serif);
   font-size: 12px;
   color: var(--${namespace}-text);
+  box-sizing: border-box;
+}
+
+/* ── 主体区（包裹独立表头 + 独立表体） ── */
+.${namespace}-ft__main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 /* ── 加载遮罩 ── */
@@ -454,13 +597,22 @@ defineExpose({
   color: var(--${namespace}-primary);
 }
 
-/* ── scroll wrap ── */
-.${namespace}-ft__wrap {
+/* ── 独立表头容器：固定不参与纵向滚动 ── */
+.${namespace}-ft__head-wrap {
+  flex-shrink: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--${namespace}-primary-bg);
+}
+
+/* ── 独立表体容器：只滚数据行 ── */
+.${namespace}-ft__body-wrap {
   flex: 1;
+  min-height: 0;
+  min-width: 0;
   width: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: auto;
 }
 
 /* ── table ── */
@@ -472,11 +624,9 @@ defineExpose({
   border-spacing: 0;
 }
 
-/* ── header ── */
+/* ── header（无需纵向 sticky，物理绝不抖动） ── */
 .${namespace}-ft__th {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+  box-sizing: border-box;
   background: var(--${namespace}-primary-bg);
   color: var(--${namespace}-primary);
   padding: 8px 10px;
@@ -484,15 +634,22 @@ defineExpose({
   font-size: 12px;
   text-align: left;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-bottom: 1px solid var(--${namespace}-primary-border);
   border-right: 1px solid var(--${namespace}-border-light);
 }
 .${namespace}-ft__th:last-child {
   border-right: none;
 }
+.${namespace}-ft__th--gutter {
+  border-right: none;
+  background: var(--${namespace}-primary-bg);
+}
 
 /* ── body ── */
 .${namespace}-ft__td {
+  box-sizing: border-box;
   padding: 6px 10px;
   border-bottom: 1px solid var(--${namespace}-border-light);
   border-right: 1px solid var(--${namespace}-border-light);
@@ -544,53 +701,34 @@ defineExpose({
 }
 
 /* ═══════════════════════════════════════════
-   固定列（sticky）
+   固定列（仅横向 sticky）
    ═══════════════════════════════════════════ */
 
-/* 左固定 — header */
-.${namespace}-ft__th--fixed-left {
-  position: sticky;
-  z-index: 4;
-}
-.${namespace}-ft__th--fixed-left-last {
-  border-right: 1px solid var(--${namespace}-primary-border);
-}
-.${namespace}-ft__th--fixed-left-last::after {
-  content: '';
-  position: absolute;
-  top: 0; right: -1px; bottom: 0;
-  width: 1px;
-  background: transparent;
-  transition: box-shadow 0.2s;
-}
-
-/* 右固定 — header */
+/* 左固定 / 右固定 — header */
+.${namespace}-ft__th--fixed-left,
 .${namespace}-ft__th--fixed-right {
   position: sticky;
   z-index: 4;
+  background: var(--${namespace}-primary-bg);
+}
+.${namespace}-ft__th--fixed-left-last {
+  border-right: 1px solid var(--${namespace}-primary-border);
 }
 .${namespace}-ft__th--fixed-right-first {
   border-left: 1px solid var(--${namespace}-primary-border);
 }
 
-/* 左固定 — body */
-.${namespace}-ft__td--fixed-left {
-  position: sticky;
-  z-index: 1;
-}
-.${namespace}-ft__td--fixed-left-last::after {
-  content: '';
-  position: absolute;
-  top: 0; right: -1px; bottom: 0;
-  width: 1px;
-  background: transparent;
-  transition: box-shadow 0.2s;
-}
-
-/* 右固定 — body */
+/* 左固定 / 右固定 — body */
+.${namespace}-ft__td--fixed-left,
 .${namespace}-ft__td--fixed-right {
   position: sticky;
   z-index: 1;
+}
+.${namespace}-ft__td--fixed-left-last {
+  border-right: 1px solid var(--${namespace}-primary-border);
+}
+.${namespace}-ft__td--fixed-right-first {
+  border-left: 1px solid var(--${namespace}-primary-border);
 }
 
 /* ═══════════════════════════════════════════
@@ -601,7 +739,7 @@ defineExpose({
   top: 0;
   bottom: 0;
   width: 24px;
-  z-index: 5;
+  z-index: 6;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s;

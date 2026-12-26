@@ -517,10 +517,16 @@ html, body {
 .${namespace}-panel {
   background: var(--${namespace}-bg);
   border: 1px solid #d9d9d9;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 /* Panel header */
 .${namespace}-panel-head {
+  flex-shrink: 0;
   background: var(--${namespace}-primary-bg);
   color: var(--${namespace}-primary);
   padding: 5px 10px;
@@ -1075,6 +1081,15 @@ html, body {
 /* ══════════════════════════════════════════════
    13. Table
    ══════════════════════════════════════════════ */
+
+.${namespace}-list-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
 .${namespace}-page-table {
   flex: 1 1 0%;
   min-height: 0;
@@ -1103,7 +1118,8 @@ html, body {
 
 .${namespace}-table {
   width: 100%;
-  border-collapse: collapse;
+  <#--  border-collapse: collapse;  -->
+  border-collapse: separate; 
   font-size: 12px;
   table-layout: fixed;
 }
@@ -2162,6 +2178,23 @@ html, body {
 .${namespace}-row {
   display: flex;
   flex-wrap: wrap;
+}
+
+.${namespace}-row-fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.${namespace}-col-fill {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 /* ── 基础列 (1-24) ── */
